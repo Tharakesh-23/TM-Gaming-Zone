@@ -1,0 +1,2068 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>Arctic Ice Drift</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #082338; color: #eaf4f7;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overscroll-behavior: none; user-select: none; -webkit-user-select: none;
+  }
+  button { font: inherit; cursor: pointer; min-height: 2rem; }
+  .serif { font-family: Georgia, "Times New Roman", serif; }
+
+  #app { position: fixed; inset: 0; overflow: hidden; background: #082338; }
+  #game { position: absolute; inset: 0; touch-action: none; }
+  #game canvas { display: block; }
+  .vignette {
+    pointer-events: none; position: absolute; inset: 0; z-index: 2;
+    background: radial-gradient(ellipse 90% 80% at 50% 42%, transparent 55%, rgba(3,18,30,.55) 100%);
+  }
+
+  .top-left {
+    position: absolute; left: 14px; z-index: 6; display: flex; gap: 10px;
+    top: calc(14px + env(safe-area-inset-top, 0px));
+  }
+  .round-btn {
+    display: flex; align-items: center; justify-content: center;
+    width: 44px; height: 44px; border-radius: 999px;
+    border: 1px solid rgba(170,215,232,.3);
+    background: rgba(7,30,46,.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    padding: 0;
+  }
+  .round-btn svg { width: 18px; height: 18px; }
+
+  .hud {
+    position: absolute; right: 14px; z-index: 5;
+    top: calc(14px + env(safe-area-inset-top, 0px));
+  }
+  .hud-panel {
+    pointer-events: none; display: flex; align-items: stretch;
+    border-radius: 14px; border: 1px solid rgba(170,215,232,.28);
+    background: rgba(7,30,46,.78); padding: 8px 16px;
+    box-shadow: 0 10px 24px rgba(0,0,0,.35);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .hud .cell + .cell { margin-left: 16px; border-left: 1px solid rgba(170,215,232,.25); padding-left: 16px; }
+  .label { font-size: 9px; font-weight: 600; letter-spacing: .22em; color: #9fc3d4; }
+  .hud .value { font-size: 24px; line-height: 1.25; color: #f2f8fa; font-variant-numeric: tabular-nums; }
+  .hud .value small, .stat .value small { margin-left: 2px; font-size: 12px; color: #b9d4df; }
+
+  .steer-btn {
+    position: absolute; z-index: 6; width: 64px; height: 64px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 999px; border: 1px solid rgba(170,215,232,.35);
+    background: rgba(7,30,46,.45); color: #eaf4f7; font-size: 26px; line-height: 1;
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    touch-action: none; padding: 0 0 4px;
+    bottom: calc(22px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  .steer-btn.held { background: rgba(255,138,61,.55); }
+  #steerL { left: 18px; }
+  #steerR { right: 18px; }
+
+  #hint {
+    pointer-events: none; position: absolute; left: 50%; z-index: 5;
+    transform: translateX(-50%); white-space: nowrap;
+    border-radius: 999px; border: 1px solid rgba(170,215,232,.22);
+    background: rgba(7,30,46,.55); padding: 8px 16px; font-size: 13px; letter-spacing: .02em;
+    bottom: calc(104px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+
+  .panel-wrap {
+    pointer-events: none; position: absolute; inset: 0; z-index: 8;
+    display: flex; justify-content: center; align-items: flex-end;
+    padding: 20px 18px calc(26px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  .panel-wrap.center { align-items: center; padding-bottom: 20px; }
+  .panel {
+    pointer-events: auto; width: min(420px, 100%); max-height: 100%; overflow-y: auto;
+    border-radius: 20px; border: 1px solid rgba(170,215,232,.3);
+    background: rgba(8,34,52,.88); padding: 20px 22px;
+    box-shadow: 0 24px 50px rgba(0,0,0,.45);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    animation: panel-rise .45s cubic-bezier(.2,.9,.25,1.15);
+  }
+  @keyframes panel-rise { from { transform: translateY(26px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+
+  .eyebrow { margin: 0 0 6px; font-size: 10px; font-weight: 700; letter-spacing: .3em; color: #ffb27a; }
+  h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.15; font-weight: 600; color: #f4fafc; }
+  .panel p.body { margin: 0 0 16px; font-size: 14.5px; line-height: 1.55; color: #c3dbe6; }
+  .stats {
+    display: flex; overflow: hidden; margin-bottom: 16px;
+    border-radius: 12px; border: 1px solid rgba(170,215,232,.25);
+  }
+  .stat { flex: 1; padding: 10px 14px; }
+  .stat + .stat { border-left: 1px solid rgba(170,215,232,.25); }
+  .stat .value { font-size: 26px; color: #f2f8fa; font-variant-numeric: tabular-nums; }
+  .stat .value small { font-size: 13px; }
+  .new-best { margin: 0 0 12px; font-size: 12px; font-weight: 700; letter-spacing: .14em; color: #ffb27a; }
+
+  .primary {
+    display: block; width: 100%; min-height: 52px; border: 0; border-radius: 12px;
+    background: linear-gradient(180deg, #ffb27a, #ff7f33);
+    color: #4a2408; font-size: 16px; font-weight: 700; letter-spacing: .02em;
+    box-shadow: 0 8px 22px rgba(255,127,51,.35);
+  }
+  .primary:active { transform: translateY(1px); }
+  .ghost {
+    display: block; width: 100%; min-height: 48px; margin-top: 10px; border-radius: 12px;
+    border: 1px solid rgba(170,215,232,.25); background: rgba(70,112,138,.45);
+    color: #dceef4; font-size: 15px; font-weight: 600;
+  }
+  .ghost:active { background: rgba(90,135,162,.55); }
+  .note { margin: 14px 0 0; text-align: center; font-size: 12.5px; color: #9fc3d4; }
+  @media (max-height: 820px) {
+    .panel { padding: 16px 18px; }
+    h1 { font-size: 26px; margin-bottom: 6px; }
+    .panel p.body { font-size: 13.5px; line-height: 1.45; margin-bottom: 12px; }
+    .stats { margin-bottom: 12px; }
+    .stat { padding: 8px 12px; }
+    .stat .value { font-size: 22px; }
+    .primary { min-height: 48px; }
+    .ghost { min-height: 44px; margin-top: 8px; }
+    .note { margin-top: 10px; font-size: 12px; }
+  }
+
+  /* Player name, coins, leaderboard and car store */
+  .name-box { margin-bottom: 14px; }
+  .name-input {
+    width: 100%; min-height: 50px; margin-top: 7px; padding: 0 14px;
+    border-radius: 12px; border: 1px solid rgba(170,215,232,.4);
+    background: rgba(4,22,36,.75); color: #f2f8fa; font: inherit; font-size: 16px;
+    outline: none;
+  }
+  .name-input:focus { border-color: #ffb27a; }
+  .msg { min-height: 18px; margin: 8px 0 0; font-size: 13px; color: #ffb27a; }
+  .menu-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .menu-actions .ghost { margin-top: 10px; }
+  .stat .value.player-name { font-size: 17px; line-height: 1.65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list { display: grid; gap: 8px; margin-bottom: 16px; }
+  .list-row {
+    display: flex; align-items: center; gap: 12px; padding: 11px 13px;
+    border-radius: 12px; border: 1px solid rgba(170,215,232,.22);
+    background: rgba(70,112,138,.28); font-size: 15px;
+  }
+  .list-row .rank { width: 34px; font-weight: 800; color: #ffb27a; }
+  .list-row .who { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .list-row .when { font-size: 12px; color: #9fc3d4; }
+  .list-row .score { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .store-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+  .skin-card {
+    padding: 12px; border-radius: 14px; text-align: left; color: #eaf4f7;
+    border: 1px solid rgba(170,215,232,.25); background: rgba(70,112,138,.28);
+  }
+  .skin-card.equipped { border-color: #ffb27a; background: rgba(255,127,51,.18); }
+  .swatch { display: block; width: 100%; height: 34px; border-radius: 9px; margin-bottom: 9px; border: 1px solid rgba(255,255,255,.35); }
+  .skin-name { display: block; font-weight: 700; font-size: 14px; }
+  .skin-price { display: block; margin-top: 3px; font-size: 13px; color: #ffd28a; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="game" role="img" aria-label="Arctic ice drift game. Drag left or right to steer your car and stay on the ice road."><canvas data-engine="three.js r160" width="726" height="1376" style="display: block; width: 363px; height: 688px;"></canvas></div>
+  <div class="vignette"></div>
+
+  <div class="top-left">
+    <button type="button" id="pauseBtn" class="round-btn" aria-label="Pause game">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <g id="iconPause" fill="#dceef4"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></g>
+        <path id="iconPlay" d="M8 5v14l11-7z" fill="#dceef4" style="display:none"></path>
+      </svg>
+    </button>
+    <button type="button" id="muteBtn" class="round-btn" aria-label="Mute sound">
+      <svg viewBox="0 0 24 24" id="iconSound" aria-hidden="true">
+        <path d="M4 9v6h4l6 5V4L8 9H4z" fill="#dceef4"></path>
+        <path d="M16.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="#dceef4" stroke-width="2" stroke-linecap="round"></path>
+      </svg>
+    </button>
+  </div>
+
+  <div class="hud">
+    <div class="hud-panel">
+      <div class="cell">
+        <div class="label">DISTANCE</div>
+        <div class="value serif"><span id="hudDist">0</span><small>m</small></div>
+      </div>
+      <div class="cell">
+        <div class="label">BEST</div>
+        <div class="value serif"><span id="hudBest">531</span><small>m</small></div>
+      </div>
+    </div>
+  </div>
+
+  <button type="button" id="steerL" class="steer-btn" aria-label="Steer left" hidden="">‹</button>
+  <button type="button" id="steerR" class="steer-btn" aria-label="Steer right" hidden="">›</button>
+  <div id="hint" hidden="">←&nbsp; drag to steer &nbsp;→</div>
+
+  <div class="panel-wrap" id="menuPanel">
+    <div class="panel">
+      <p class="eyebrow">ARCTIC ICE DRIFT</p>
+      <h1 class="serif">Stay on the ice</h1>
+      <p class="body">Your car never stops. Drag left or right to steer the winding ice road — drift too wide and the ice gives way.</p>
+      <div class="name-box" id="nameBox" hidden="">
+        <label class="label" for="playerNameInput">YOUR PLAYER NAME</label>
+        <input class="name-input" id="playerNameInput" maxlength="16" autocomplete="off" placeholder="Type your player name">
+        <p class="msg" id="nameMsg"></p>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <div class="label">PLAYER</div>
+          <div class="value serif player-name" id="menuPlayer">THARAKESH</div>
+        </div>
+        <div class="stat">
+          <div class="label">COINS</div>
+          <div class="value serif"><span id="menuCoins">53</span></div>
+        </div>
+        <div class="stat">
+          <div class="label">BEST</div>
+          <div class="value serif"><span id="menuBest">531</span><small> m</small></div>
+        </div>
+      </div>
+      <button type="button" id="startBtn" class="primary">Start drifting</button>
+      <div class="menu-actions">
+        <button type="button" id="leaderboardBtn" class="ghost">Leaderboard</button>
+        <button type="button" id="storeBtn" class="ghost">Car store</button>
+      </div>
+      <p class="note">Your name, best distance, coins and car colour are saved on this device.</p>
+    </div>
+  </div>
+
+  <div class="panel-wrap center" id="pausePanel" hidden="">
+    <div class="panel">
+      <p class="eyebrow">PAUSED</p>
+      <h1 class="serif" style="margin-bottom:16px">Catching your breath</h1>
+      <button type="button" id="resumeBtn" class="primary">Resume</button>
+      <button type="button" id="restartBtn" class="ghost">Restart run</button>
+      <button type="button" id="menuBtnPause" class="ghost">Menu</button>
+    </div>
+  </div>
+
+  <div class="panel-wrap" id="overPanel" hidden="">
+    <div class="panel">
+      <p class="eyebrow">RUN ENDED</p>
+      <h1 class="serif" style="margin-bottom:12px">Ice gave way</h1>
+      <div class="stats" style="margin-bottom:12px">
+        <div class="stat">
+          <div class="label">DISTANCE</div>
+          <div class="value serif"><span id="overDist">0</span><small> m</small></div>
+        </div>
+        <div class="stat">
+          <div class="label">BEST</div>
+          <div class="value serif"><span id="overBest">0</span><small> m</small></div>
+        </div>
+      </div>
+      <p class="new-best" id="newBestTag" hidden="">NEW BEST DISTANCE</p>
+      <p class="new-best" id="coinsEarned" hidden=""></p>
+      <p class="new-best" id="overRank" hidden=""></p>
+      <button type="button" id="againBtn" class="primary">Drift again</button>
+      <button type="button" id="menuBtnOver" class="ghost">Menu</button>
+    </div>
+  </div>
+
+  <div class="panel-wrap center" id="leaderboardPanel" hidden="">
+    <div class="panel">
+      <p class="eyebrow">LEADERBOARD</p>
+      <h1 class="serif" style="margin-bottom:8px">Top drifters</h1>
+      <p class="body" id="leaderboardNote">Top scores saved on this device. The online game link shows the worldwide leaderboard.</p>
+      <div class="list" id="leaderboardList"><div class="list-row"><span class="rank">#1</span><span class="who">THARAKESH</span><span class="when">2026-12-25</span><span class="score">531 m</span></div><div class="list-row"><span class="rank">#2</span><span class="who">THARAKESH</span><span class="when">2026-12-25</span><span class="score">451 m</span></div><div class="list-row"><span class="rank">#3</span><span class="who">THARAKESH</span><span class="when">2026-12-25</span><span class="score">366 m</span></div></div>
+      <button type="button" id="closeLeaderboardBtn" class="primary">Back</button>
+    </div>
+  </div>
+
+  <div class="panel-wrap center" id="storePanel" hidden="">
+    <div class="panel">
+      <p class="eyebrow">CAR STORE</p>
+      <h1 class="serif" style="margin-bottom:8px">Car colours</h1>
+      <p class="body">You have <strong id="storeCoins">53</strong> coins. Earn coins from every run, then buy and equip a colour.</p>
+      <div class="store-grid" id="storeGrid"></div>
+      <p class="msg" id="storeMsg"></p>
+      <button type="button" id="closeStoreBtn" class="primary">Back</button>
+    </div>
+  </div>
+</div>
+<!-- ============================================================
+     GAME CODE — one readable script: Three.js from CDN, then
+     scene, camera, renderer, lights, ocean, winding ice road,
+     icebergs, orange car, controls and the game loop.
+     ============================================================ -->
+<script>
+/* =====================================================================
+   ARCTIC ICE DRIFT — single-file Three.js game
+   ---------------------------------------------------------------------
+   Everything is in this one file: styles in the <style> block above,
+   HUD / panels as HTML in <body>, and all the game coding below.
+   The file needs an internet connection to start (for Three.js).
+
+   Included in this coding:
+     - Three.js endless ice-driving game (orange car, winding ice road)
+     - Player name asked the first time, then remembered on this device
+     - Best distance, coins and equipped car colour remembered
+     - Leaderboard of top scores and a store with 8 car colours/skins
+     - Worldwide leaderboard API hooks: search for WORLDWIDE_API_BASE.
+       A single HTML file has no server, so worldwide scores need your
+       own server URL there. The published online game link already
+       has that server built in.
+
+   Handy things to tweak:
+     - Car colour ......... search for 0xf97316 (orange)
+     - Road width ......... roadHalfWidth()
+     - Top speed .......... stepPhysics()  (targetSpeed)
+     - How sharp turns get  planNextManeuver()
+     - Ocean / ice colours  makeOceanTexture() / makeIceTexture()
+   Three.js is loaded from the CDN on the line below; all the game
+   coding runs inside it, so you can read and edit everything here.
+   ===================================================================== */
+import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js').then(function (THREE) {
+
+function rand(a, b) {
+  return a + Math.random() * (b - a);
+}
+function clamp(v, a, b) {
+  return v < a ? a : v > b ? b : v;
+}
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+function wrapAngle(a) {
+  while (a > Math.PI)
+    a -= Math.PI * 2;
+  while (a < -Math.PI)
+    a += Math.PI * 2;
+  return a;
+}
+
+/* =====================================================================
+   SOUND — all audio is generated with the Web Audio API (no sound files):
+   icy wind, an engine hum that rises with speed, tyre-slide noise,
+   button clicks and the crash splash.
+   ===================================================================== */
+class AudioSys {
+  ctx = null;
+  muted = false;
+  master = null;
+  engineOsc = null;
+  engineOsc2 = null;
+  engineGain = null;
+  windGain = null;
+  slideGain = null;
+  whiteBuf = null;
+  init() {
+    if (this.ctx) {
+      if (this.ctx.state === "suspended")
+        this.ctx.resume();
+      return;
+    }
+    try {
+      const AC = window.AudioContext;
+      if (!AC)
+        return;
+      const ctx = new AC;
+      this.ctx = ctx;
+      this.master = ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : 0.9;
+      this.master.connect(ctx.destination);
+      const len = ctx.sampleRate * 2;
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0;i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        last = (last + 0.02 * w) / 1.02;
+        d[i] = last * 3.2;
+      }
+      const whiteLen = ctx.sampleRate;
+      const wbuf = ctx.createBuffer(1, whiteLen, ctx.sampleRate);
+      const wd = wbuf.getChannelData(0);
+      for (let j = 0;j < whiteLen; j++)
+        wd[j] = Math.random() * 2 - 1;
+      this.whiteBuf = wbuf;
+      const wind = ctx.createBufferSource();
+      wind.buffer = buf;
+      wind.loop = true;
+      const windFilter = ctx.createBiquadFilter();
+      windFilter.type = "lowpass";
+      windFilter.frequency.value = 420;
+      this.windGain = ctx.createGain();
+      this.windGain.gain.value = 0.16;
+      wind.connect(windFilter);
+      windFilter.connect(this.windGain);
+      this.windGain.connect(this.master);
+      wind.start();
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 0.09;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 0.07;
+      lfo.connect(lfoGain);
+      lfoGain.connect(this.windGain.gain);
+      lfo.start();
+      this.engineOsc = ctx.createOscillator();
+      this.engineOsc.type = "sawtooth";
+      this.engineOsc.frequency.value = 70;
+      this.engineOsc2 = ctx.createOscillator();
+      this.engineOsc2.type = "square";
+      this.engineOsc2.frequency.value = 35;
+      const engFilter = ctx.createBiquadFilter();
+      engFilter.type = "lowpass";
+      engFilter.frequency.value = 520;
+      engFilter.Q.value = 2;
+      this.engineGain = ctx.createGain();
+      this.engineGain.gain.value = 0;
+      const g2 = ctx.createGain();
+      g2.gain.value = 0.5;
+      this.engineOsc.connect(engFilter);
+      this.engineOsc2.connect(g2);
+      g2.connect(engFilter);
+      engFilter.connect(this.engineGain);
+      this.engineGain.connect(this.master);
+      this.engineOsc.start();
+      this.engineOsc2.start();
+      const slide = ctx.createBufferSource();
+      slide.buffer = wbuf;
+      slide.loop = true;
+      const slideFilter = ctx.createBiquadFilter();
+      slideFilter.type = "bandpass";
+      slideFilter.frequency.value = 1400;
+      slideFilter.Q.value = 1.1;
+      this.slideGain = ctx.createGain();
+      this.slideGain.gain.value = 0;
+      slide.connect(slideFilter);
+      slideFilter.connect(this.slideGain);
+      this.slideGain.connect(this.master);
+      slide.start();
+    } catch {}
+  }
+  update(speed, slip, running) {
+    if (!this.ctx || !this.engineOsc || !this.engineOsc2 || !this.engineGain || !this.slideGain || !this.windGain)
+      return;
+    const t = this.ctx.currentTime;
+    const rpm = 55 + speed * 7.5;
+    this.engineOsc.frequency.setTargetAtTime(rpm, t, 0.08);
+    this.engineOsc2.frequency.setTargetAtTime(rpm * 0.5, t, 0.08);
+    this.engineGain.gain.setTargetAtTime(running ? 0.055 : 0.012, t, 0.15);
+    this.slideGain.gain.setTargetAtTime(running ? clamp(Math.abs(slip) * 0.016, 0, 0.11) : 0, t, 0.06);
+    this.windGain.gain.setTargetAtTime(0.13 + speed * 0.004, t, 0.4);
+  }
+  click() {
+    if (!this.ctx || !this.master)
+      return;
+    const ctx = this.ctx;
+    const t = ctx.currentTime;
+    const o = ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.setValueAtTime(660, t);
+    o.frequency.exponentialRampToValueAtTime(440, t + 0.09);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    o.connect(g);
+    g.connect(this.master);
+    o.start(t);
+    o.stop(t + 0.11);
+  }
+  crash() {
+    if (!this.ctx || !this.master || !this.whiteBuf)
+      return;
+    const ctx = this.ctx;
+    const master = this.master;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.whiteBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.setValueAtTime(2600, t);
+    f.frequency.exponentialRampToValueAtTime(140, t + 0.7);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.5, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.85);
+    src.connect(f);
+    f.connect(g);
+    g.connect(master);
+    src.start(t);
+    src.stop(t + 0.9);
+    const o = ctx.createOscillator();
+    o.type = "sine";
+    o.frequency.setValueAtTime(95, t);
+    o.frequency.exponentialRampToValueAtTime(38, t + 0.6);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.4, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+    o.connect(og);
+    og.connect(master);
+    o.start(t);
+    o.stop(t + 0.7);
+    for (let i = 0;i < 5; i++) {
+      const ct = t + 0.05 + i * rand(0.04, 0.11);
+      const cs = ctx.createBufferSource();
+      cs.buffer = this.whiteBuf;
+      const cf = ctx.createBiquadFilter();
+      cf.type = "highpass";
+      cf.frequency.value = 3200;
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(0.16, ct);
+      cg.gain.exponentialRampToValueAtTime(0.001, ct + 0.05);
+      cs.connect(cf);
+      cf.connect(cg);
+      cg.connect(master);
+      cs.start(ct);
+      cs.stop(ct + 0.06);
+    }
+  }
+  setMuted(m) {
+    this.muted = m;
+    if (this.master)
+      this.master.gain.value = m ? 0 : 0.9;
+  }
+}
+/* =====================================================================
+   TEXTURES — painted on <canvas> at startup (no image files):
+   cracked pale-cyan ice for the road, dark navy water for the ocean,
+   and soft sprites for snowflakes and spray.
+   ===================================================================== */
+function makeIceTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const g = c.getContext("2d");
+  const grad = g.createLinearGradient(0, 0, 512, 0);
+  grad.addColorStop(0, "#a9dcde");
+  grad.addColorStop(0.12, "#83c3ca");
+  grad.addColorStop(0.5, "#97ced1");
+  grad.addColorStop(0.88, "#80c0c8");
+  grad.addColorStop(1, "#aedfe0");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 512, 512);
+  for (let i = 0;i < 46; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const r = rand(30, 130);
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    const light = Math.random() > 0.45;
+    rg.addColorStop(0, light ? "rgba(235,250,250,0.20)" : "rgba(96,168,182,0.16)");
+    rg.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = rg;
+    for (const oy of [-512, 0, 512]) {
+      g.save();
+      g.translate(0, oy);
+      g.beginPath();
+      g.arc(x, y, r, 0, 7);
+      g.fill();
+      g.restore();
+    }
+  }
+  g.lineCap = "round";
+  for (let k = 0;k < 26; k++) {
+    g.strokeStyle = `rgba(240,252,252,${rand(0.25, 0.6).toFixed(2)})`;
+    g.lineWidth = rand(0.8, 2.2);
+    let px = Math.random() * 512;
+    let py = Math.random() * 512;
+    let ang = Math.random() * Math.PI * 2;
+    g.beginPath();
+    g.moveTo(px, py);
+    for (let s = 0;s < 5; s++) {
+      ang += rand(-0.5, 0.5);
+      px += Math.cos(ang) * rand(28, 80);
+      py += Math.sin(ang) * rand(28, 80);
+      g.lineTo(px, py);
+    }
+    g.stroke();
+  }
+  for (let m = 0;m < 90; m++) {
+    g.strokeStyle = `rgba(255,255,255,${rand(0.08, 0.3).toFixed(2)})`;
+    g.lineWidth = 1;
+    const ax = Math.random() * 512;
+    const ay = Math.random() * 512;
+    const aa = Math.random() * Math.PI;
+    g.beginPath();
+    g.moveTo(ax, ay);
+    g.lineTo(ax + Math.cos(aa) * rand(12, 60), ay + Math.sin(aa) * rand(12, 60));
+    g.stroke();
+  }
+  for (let n = 0;n < 420; n++) {
+    g.fillStyle = `rgba(255,255,255,${rand(0.15, 0.65).toFixed(2)})`;
+    g.fillRect(Math.random() * 512, Math.random() * 512, rand(1, 2.4), rand(1, 2.4));
+  }
+  g.fillStyle = "rgba(244,253,253,0.95)";
+  g.fillRect(0, 0, 7, 512);
+  g.fillRect(505, 0, 7, 512);
+  g.fillStyle = "rgba(220,246,247,0.5)";
+  g.fillRect(12, 0, 3, 512);
+  g.fillRect(497, 0, 3, 512);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function makeOceanTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const g = c.getContext("2d");
+  g.fillStyle = "#0b2e45";
+  g.fillRect(0, 0, 512, 512);
+  for (let i = 0;i < 60; i++) {
+    const x = Math.random() * 512;
+    const y = Math.random() * 512;
+    const r = rand(40, 170);
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, Math.random() > 0.5 ? "rgba(24,74,104,0.22)" : "rgba(4,22,36,0.26)");
+    rg.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = rg;
+    for (const ox of [-512, 0, 512]) {
+      for (const oy of [-512, 0, 512]) {
+        g.save();
+        g.translate(ox, oy);
+        g.beginPath();
+        g.arc(x, y, r, 0, 7);
+        g.fill();
+        g.restore();
+      }
+    }
+  }
+  for (let k = 0;k < 60; k++) {
+    g.strokeStyle = `rgba(140,195,220,${rand(0.02, 0.06).toFixed(2)})`;
+    g.lineWidth = rand(1, 2.4);
+    const ax = Math.random() * 512;
+    const ay = Math.random() * 512;
+    const ar = rand(14, 60);
+    const a0 = rand(0, 3);
+    const a1 = a0 + rand(0.7, 1.8);
+    for (const ox of [-512, 0, 512]) {
+      for (const oy of [-512, 0, 512]) {
+        g.beginPath();
+        g.arc(ax + ox, ay + oy, ar, a0, a1);
+        g.stroke();
+      }
+    }
+  }
+  for (let n = 0;n < 260; n++) {
+    g.fillStyle = `rgba(210,238,248,${rand(0.1, 0.5).toFixed(2)})`;
+    g.beginPath();
+    g.arc(Math.random() * 512, Math.random() * 512, rand(0.6, 1.8), 0, 7);
+    g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(7, 7);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+function makeSpriteTexture(streak) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d");
+  if (streak) {
+    g.translate(32, 32);
+    g.rotate(-0.5);
+    const lg = g.createLinearGradient(-26, 0, 26, 0);
+    lg.addColorStop(0, "rgba(255,255,255,0)");
+    lg.addColorStop(0.5, "rgba(255,255,255,0.95)");
+    lg.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = lg;
+    g.beginPath();
+    g.ellipse(0, 0, 26, 3.2, 0, 0, 7);
+    g.fill();
+  } else {
+    const rg = g.createRadialGradient(32, 32, 0, 32, 32, 30);
+    rg.addColorStop(0, "rgba(255,255,255,1)");
+    rg.addColorStop(0.55, "rgba(240,250,252,0.75)");
+    rg.addColorStop(1, "rgba(240,250,252,0)");
+    g.fillStyle = rg;
+    g.fillRect(0, 0, 64, 64);
+  }
+  return new THREE.CanvasTexture(c);
+}
+/* =====================================================================
+   THE WINDING ICE ROAD — the road is a ribbon built from points laid
+   down one step at a time. A little "generator" walks forward, mostly
+   straight, sometimes curving (including S-curves and sharp bends),
+   so the track is endless and never repeats. New points are added
+   ahead of the car and old ones dropped behind it, so the road,
+   icebergs and snow keep flowing past endlessly.
+   ===================================================================== */
+var DS = 1.6;
+var ROAD_MAX_PTS = 220;
+var SNOW_N = 380;
+var SPRAY_N = 320;
+var OCEAN_TILE = 340 / 7;
+function roadHalfWidth(d) {
+  return lerp(4.45, 3.75, clamp(d / 1600, 0, 1));
+}
+
+/* =====================================================================
+   THE GAME ENGINE — scene, camera, renderer, lights, ocean, road,
+   icebergs, the orange car, steering controls and the game loop.
+   The camera looks straight down (north-up) and follows the car;
+   the car drives itself forward and you only steer left / right.
+   Leave the ice and the run ends.
+   ===================================================================== */
+class IceDriftGame {
+  state = "menu";
+  container;
+  cb;
+  audio = new AudioSys;
+  renderer;
+  scene = new THREE.Scene;
+  camera;
+  ocean;
+  roadMesh;
+  skirtMesh;
+  car = new THREE.Group;
+  bodyMat;
+  darkMat;
+  stripeMat;
+  sun;
+  snowGeo;
+  snowPos = new Float32Array(SNOW_N * 3);
+  snowVel = new Float32Array(SNOW_N * 3);
+  sprayGeo;
+  sprayPos = new Float32Array(SPRAY_N * 3);
+  sprayVel = new Float32Array(SPRAY_N * 3);
+  sprayLife = new Float32Array(SPRAY_N);
+  sprayCursor = 0;
+  bergTopMats;
+  bergSideMat;
+  chunkMat;
+  bergs = [];
+  chunks = [];
+  pts = [];
+  gen = this.newGenerator();
+  bergSpawnIdx = 0;
+  chunkSpawnIdx = 0;
+  carPos = { x: 0, z: 0 };
+  carVel = { x: 0, z: 0 };
+  heading = 0;
+  steer = 0;
+  steerTarget = 0;
+  carIdx = 0;
+  distance = 0;
+  lastReported = -1;
+  speed = 0;
+  crashTimer = 0;
+  spinVel = 0;
+  sinkY = 0;
+  elapsed = 0;
+  camTarget = new THREE.Vector3(0, 0, 0);
+  camHeight = 82;
+  slipNow = 0;
+  lastSkirtCount = -1;
+  dragId = null;
+  dragStartX = 0;
+  btnSteer = 0;
+  keySteer = 0;
+  raf = 0;
+  lastTime = 0;
+  accumulator = 0;
+  sceneryTimer = 0;
+  destroyed = false;
+  resizeObs;
+  /* ---- scene, camera, renderer, lights, ocean, road, car, snow ---- */
+  constructor(container, cb) {
+    this.container = container;
+    this.cb = cb;
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
+    container.appendChild(this.renderer.domElement);
+    this.scene.background = new THREE.Color(666176);
+    this.scene.fog = new THREE.Fog(666176, 130, 240);
+    this.camera = new THREE.PerspectiveCamera(46, 1, 0.5, 420);
+    const hemi = new THREE.HemisphereLight(14085365, 864329, 1.05);
+    this.scene.add(hemi);
+    this.sun = new THREE.DirectionalLight(16773596, 1.75);
+    this.scene.add(this.sun);
+    this.scene.add(this.sun.target);
+    const fill = new THREE.DirectionalLight(10473704, 0.35);
+    fill.position.set(-40, 50, -30);
+    this.scene.add(fill);
+    this.ocean = new THREE.Mesh(new THREE.PlaneGeometry(340, 340), new THREE.MeshStandardMaterial({ map: makeOceanTexture(), roughness: 0.55, metalness: 0.08 }));
+    this.ocean.rotation.x = -Math.PI / 2;
+    this.ocean.position.y = -0.85;
+    this.scene.add(this.ocean);
+    this.roadMesh = this.makeRibbon(new THREE.MeshStandardMaterial({ map: makeIceTexture(), roughness: 0.32, metalness: 0.05 }), true);
+    this.skirtMesh = this.makeRibbon(new THREE.MeshStandardMaterial({ color: 5079702, roughness: 0.6, metalness: 0.02, side: THREE.DoubleSide }), false);
+    this.bergTopMats = [15661049, 15135478, 16055035, 14675700].map((col) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.85, metalness: 0, flatShading: true }));
+    this.bergSideMat = new THREE.MeshStandardMaterial({ color: 9682898, roughness: 0.75, metalness: 0, flatShading: true });
+    this.chunkMat = new THREE.MeshStandardMaterial({ color: 15267063, roughness: 0.9, flatShading: true });
+    this.bodyMat = new THREE.MeshStandardMaterial({ color: 16347926, roughness: 0.32, metalness: 0.25 });
+    this.darkMat = new THREE.MeshStandardMaterial({ color: 14245132, roughness: 0.4, metalness: 0.2 });
+    this.stripeMat = new THREE.MeshStandardMaterial({ color: 8138002, roughness: 0.4, metalness: 0.2 });
+    this.buildCar();
+    this.scene.add(this.car);
+    for (let i = 0;i < SNOW_N; i++) {
+      this.snowPos[i * 3] = rand(-45, 45);
+      this.snowPos[i * 3 + 1] = rand(0, 26);
+      this.snowPos[i * 3 + 2] = rand(-45, 45);
+      this.snowVel[i * 3] = rand(-3.4, -1.6);
+      this.snowVel[i * 3 + 1] = rand(-3.2, -1.8);
+      this.snowVel[i * 3 + 2] = rand(0.4, 1.6);
+    }
+    this.snowGeo = new THREE.BufferGeometry;
+    this.snowGeo.setAttribute("position", new THREE.BufferAttribute(this.snowPos, 3));
+    const snow = new THREE.Points(this.snowGeo, new THREE.PointsMaterial({
+      map: makeSpriteTexture(true),
+      size: 1.15,
+      transparent: true,
+      opacity: 0.75,
+      depthWrite: false,
+      sizeAttenuation: true,
+      color: 16777215
+    }));
+    snow.frustumCulled = false;
+    snow.renderOrder = 5;
+    this.scene.add(snow);
+    for (let i = 0;i < SPRAY_N; i++)
+      this.sprayPos[i * 3 + 1] = -50;
+    this.sprayGeo = new THREE.BufferGeometry;
+    this.sprayGeo.setAttribute("position", new THREE.BufferAttribute(this.sprayPos, 3));
+    const spray = new THREE.Points(this.sprayGeo, new THREE.PointsMaterial({
+      map: makeSpriteTexture(false),
+      size: 0.85,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      sizeAttenuation: true,
+      color: 15398906
+    }));
+    spray.frustumCulled = false;
+    spray.renderOrder = 6;
+    this.scene.add(spray);
+    container.addEventListener("pointerdown", this.onPointerDown);
+    container.addEventListener("pointermove", this.onPointerMove);
+    container.addEventListener("pointerup", this.onPointerEnd);
+    container.addEventListener("pointercancel", this.onPointerEnd);
+    window.addEventListener("keydown", this.onKeyDown);
+    window.addEventListener("keyup", this.onKeyUp);
+    document.addEventListener("visibilitychange", this.onVisibility);
+    this.resizeObs = new ResizeObserver(() => this.onResize());
+    this.resizeObs.observe(container);
+    this.onResize();
+    this.resetWorld();
+    this.state = "menu";
+    this.lastTime = performance.now();
+    const frame = (now) => {
+      if (this.destroyed)
+        return;
+      this.raf = requestAnimationFrame(frame);
+      this.frame(now);
+    };
+    this.raf = requestAnimationFrame(frame);
+  }
+  destroy() {
+    this.destroyed = true;
+    cancelAnimationFrame(this.raf);
+    this.resizeObs.disconnect();
+    this.container.removeEventListener("pointerdown", this.onPointerDown);
+    this.container.removeEventListener("pointermove", this.onPointerMove);
+    this.container.removeEventListener("pointerup", this.onPointerEnd);
+    this.container.removeEventListener("pointercancel", this.onPointerEnd);
+    window.removeEventListener("keydown", this.onKeyDown);
+    window.removeEventListener("keyup", this.onKeyUp);
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+  }
+  setMuted(m) {
+    this.audio.init();
+    this.audio.setMuted(m);
+  }
+  get muted() {
+    return this.audio.muted;
+  }
+  click() {
+    this.audio.init();
+    this.audio.click();
+  }
+  start() {
+    this.audio.init();
+    this.audio.click();
+    this.resetWorld();
+    this.state = "playing";
+  }
+  pause() {
+    if (this.state !== "playing")
+      return;
+    this.audio.click();
+    this.state = "paused";
+  }
+  resume() {
+    if (this.state !== "paused")
+      return;
+    this.audio.init();
+    this.audio.click();
+    this.state = "playing";
+  }
+  toMenu() {
+    this.audio.click();
+    this.resetWorld();
+    this.state = "menu";
+  }
+  setButtonSteer(dir) {
+    this.audio.init();
+    this.btnSteer = dir;
+    if (dir !== 0)
+      this.steerTarget = dir;
+    else if (this.dragId === null && !this.keySteer)
+      this.steerTarget = 0;
+  }
+  /* ---- controls: drag to steer, arrow keys / A / D ---- */
+  onPointerDown = (e) => {
+    this.audio.init();
+    if (this.state !== "playing")
+      return;
+    this.dragId = e.pointerId;
+    this.dragStartX = e.clientX;
+    try {
+      this.container.setPointerCapture(e.pointerId);
+    } catch {}
+  };
+  onPointerMove = (e) => {
+    if (this.dragId !== e.pointerId || this.state !== "playing")
+      return;
+    this.steerTarget = clamp((e.clientX - this.dragStartX) / 85, -1, 1);
+  };
+  onPointerEnd = (e) => {
+    if (this.dragId === e.pointerId) {
+      this.dragId = null;
+      if (!this.btnSteer && !this.keySteer)
+        this.steerTarget = 0;
+    }
+  };
+  onKeyDown = (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA")
+      this.keySteer = -1;
+    if (e.code === "ArrowRight" || e.code === "KeyD")
+      this.keySteer = 1;
+    if (this.keySteer)
+      this.steerTarget = this.keySteer;
+    if (["ArrowLeft", "ArrowRight"].includes(e.code))
+      e.preventDefault();
+  };
+  onKeyUp = (e) => {
+    if ((e.code === "ArrowLeft" || e.code === "KeyA") && this.keySteer === -1)
+      this.keySteer = 0;
+    if ((e.code === "ArrowRight" || e.code === "KeyD") && this.keySteer === 1)
+      this.keySteer = 0;
+    if (!this.keySteer && this.dragId === null && !this.btnSteer)
+      this.steerTarget = 0;
+  };
+  onVisibility = () => {
+    if (document.hidden && this.state === "playing") {
+      this.state = "paused";
+      this.cb.onDistance(Math.floor(this.distance));
+      document.dispatchEvent(new CustomEvent("ice-drift-autopause"));
+    }
+  };
+  /* ---- road ribbon mesh (rebuilt each frame from road points) ---- */
+  makeRibbon(material, withUV) {
+    const geo = new THREE.BufferGeometry;
+    const vertCount = withUV ? ROAD_MAX_PTS * 2 : ROAD_MAX_PTS * 4;
+    const pos = new Float32Array(vertCount * 3);
+    const nor = new Float32Array(vertCount * 3);
+    for (let i = 0;i < vertCount; i++)
+      nor[i * 3 + 1] = 1;
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    if (withUV) {
+      geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(ROAD_MAX_PTS * 2 * 2), 2));
+    }
+    const idx = [];
+    for (let q = 0;q < ROAD_MAX_PTS - 1; q++) {
+      const a = q * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    geo.setIndex(idx);
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.frustumCulled = false;
+    this.scene.add(mesh);
+    return mesh;
+  }
+  /* ---- flat white iceberg: an extruded blobby polygon ---- */
+  makeBerg(rx, rz, height) {
+    const shape = new THREE.Shape;
+    const n = 13 + Math.floor(Math.random() * 6);
+    const pts = [];
+    for (let i = 0;i < n; i++) {
+      const a = i / n * Math.PI * 2;
+      const rr = rand(0.62, 1.08);
+      pts.push([Math.cos(a) * rx * rr, Math.sin(a) * rz * rr]);
+    }
+    const first = pts[0];
+    shape.moveTo(first[0], first[1]);
+    for (let k = 1;k < n; k++) {
+      const p = pts[k];
+      shape.lineTo(p[0], p[1]);
+    }
+    shape.closePath();
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: height,
+      bevelEnabled: true,
+      bevelThickness: 0.34,
+      bevelSize: 0.42,
+      bevelSegments: 1
+    });
+    const top = this.bergTopMats[Math.floor(Math.random() * this.bergTopMats.length)];
+    const mesh = new THREE.Mesh(geo, [top, this.bergSideMat]);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.rotation.z = rand(0, Math.PI * 2);
+    return mesh;
+  }
+  roundedShape(w, l, rFront, rBack) {
+    const s = new THREE.Shape;
+    const hw = w / 2;
+    const hl = l / 2;
+    s.moveTo(-hw + rBack, -hl);
+    s.lineTo(hw - rBack, -hl);
+    s.quadraticCurveTo(hw, -hl, hw, -hl + rBack);
+    s.lineTo(hw * 0.94, hl - rFront);
+    s.quadraticCurveTo(hw * 0.9, hl, hw * 0.55, hl);
+    s.lineTo(-hw * 0.55, hl);
+    s.quadraticCurveTo(-hw * 0.9, hl, -hw * 0.94, hl - rFront);
+    s.lineTo(-hw, -hl + rBack);
+    s.quadraticCurveTo(-hw, -hl, -hw + rBack, -hl);
+    return s;
+  }
+  extrudeFlat(shape, depth, bevel) {
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth,
+      bevelEnabled: true,
+      bevelThickness: bevel,
+      bevelSize: bevel * 0.9,
+      bevelSegments: 2
+    });
+    geo.rotateX(-Math.PI / 2);
+    return geo;
+  }
+  /* ---- the orange sports car, built from simple 3D shapes ---- */
+  buildCar() {
+    const glass = new THREE.MeshStandardMaterial({ color: 1319983, roughness: 0.15, metalness: 0.55 });
+    const black = new THREE.MeshStandardMaterial({ color: 1053978, roughness: 0.85, metalness: 0.1 });
+    const body = new THREE.Mesh(this.extrudeFlat(this.roundedShape(1.95, 3.95, 0.85, 0.4), 0.42, 0.13), this.bodyMat);
+    body.position.y = 0.22;
+    this.car.add(body);
+    const noseStripe = new THREE.Mesh(this.extrudeFlat(this.roundedShape(0.62, 1.5, 0.3, 0.12), 0.06, 0.03), this.stripeMat);
+    noseStripe.position.set(0, 0.76, -1.15);
+    this.car.add(noseStripe);
+    const rearStripe = new THREE.Mesh(this.extrudeFlat(this.roundedShape(0.62, 0.8, 0.2, 0.12), 0.06, 0.03), this.darkMat);
+    rearStripe.position.set(0, 0.76, 1.45);
+    this.car.add(rearStripe);
+    const cabin = new THREE.Mesh(this.extrudeFlat(this.roundedShape(1.5, 1.95, 0.55, 0.3), 0.4, 0.14), glass);
+    cabin.position.set(0, 0.68, 0.28);
+    this.car.add(cabin);
+    const plateC = document.createElement("canvas");
+    plateC.width = plateC.height = 128;
+    const pg = plateC.getContext("2d");
+    pg.fillStyle = "#f6f2ea";
+    pg.fillRect(0, 0, 128, 128);
+    pg.fillStyle = "#1c2b36";
+    pg.font = "bold 98px Georgia, serif";
+    pg.textAlign = "center";
+    pg.textBaseline = "middle";
+    pg.fillText("7", 64, 70);
+    const plateTex = new THREE.CanvasTexture(plateC);
+    plateTex.colorSpace = THREE.SRGBColorSpace;
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.86), new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.6 }));
+    plate.rotation.x = -Math.PI / 2;
+    plate.position.set(0, 1.235, 0.42);
+    this.car.add(plate);
+    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.09, 0.42), black);
+    spoiler.position.set(0, 0.92, 1.86);
+    this.car.add(spoiler);
+    for (const x of [-0.62, 0.62]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.3, 0.1), black);
+      post.position.set(x, 0.74, 1.86);
+      this.car.add(post);
+    }
+    const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.3, 18);
+    wheelGeo.rotateZ(Math.PI / 2);
+    const hubGeo = new THREE.CylinderGeometry(0.17, 0.17, 0.32, 12);
+    hubGeo.rotateZ(Math.PI / 2);
+    const hubMat = new THREE.MeshStandardMaterial({ color: 13161176, roughness: 0.35, metalness: 0.7 });
+    for (const [x, z] of [[-0.92, -1.28], [0.92, -1.28], [-0.92, 1.3], [0.92, 1.3]]) {
+      const w = new THREE.Mesh(wheelGeo, black);
+      w.position.set(x, 0.36, z);
+      this.car.add(w);
+      const hub = new THREE.Mesh(hubGeo, hubMat);
+      hub.position.copy(w.position);
+      this.car.add(hub);
+    }
+    const headMat = new THREE.MeshStandardMaterial({
+      color: 16774095,
+      emissive: 16768926,
+      emissiveIntensity: 0.9,
+      roughness: 0.3
+    });
+    const tailMat = new THREE.MeshStandardMaterial({
+      color: 12131356,
+      emissive: 14427686,
+      emissiveIntensity: 0.8,
+      roughness: 0.3
+    });
+    for (const x of [-0.58, 0.58]) {
+      const h = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.08), headMat);
+      h.position.set(x, 0.55, -1.96);
+      this.car.add(h);
+      const t = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.13, 0.08), tailMat);
+      t.position.set(x, 0.58, 1.97);
+      this.car.add(t);
+    }
+    const shC = document.createElement("canvas");
+    shC.width = shC.height = 128;
+    const sg = shC.getContext("2d");
+    const rg = sg.createRadialGradient(64, 64, 6, 64, 64, 62);
+    rg.addColorStop(0, "rgba(4,26,40,0.5)");
+    rg.addColorStop(1, "rgba(4,26,40,0)");
+    sg.fillStyle = rg;
+    sg.fillRect(0, 0, 128, 128);
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 5.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shC), transparent: true, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.position.y = 0.03;
+    shadow.renderOrder = 1;
+    this.car.add(shadow);
+  }
+  /* ---- endless road generation: straights, curves, S-bends ---- */
+  newGenerator() {
+    return {
+      x: 0,
+      z: 72,
+      a: 0,
+      d: 0,
+      curv: 0,
+      mode: "straight",
+      remain: 90,
+      curveSign: 1,
+      curveRadius: 15,
+      curveRemain: 0,
+      queue: []
+    };
+  }
+  startCurve(sign, angle, radius) {
+    this.gen.mode = "curve";
+    this.gen.curveSign = sign;
+    this.gen.curveRadius = radius;
+    this.gen.curveRemain = angle;
+  }
+  planNextManeuver() {
+    const gen = this.gen;
+    const diff = clamp(gen.d / 1400, 0, 1);
+    const r = Math.random();
+    if (r < 0.22 - diff * 0.08) {
+      gen.mode = "straight";
+      gen.remain = rand(10, 26);
+    } else if (r < 0.52) {
+      const ang = rand(0.55, 1.25);
+      const rad = rand(12.5, 18) - diff * 2;
+      const sign = Math.random() > 0.5 ? 1 : -1;
+      gen.queue.push({ sign: -sign, angle: ang, radius: rad });
+      this.startCurve(sign, ang, rad);
+    } else {
+      const sharp = Math.random() < 0.3 + diff * 0.25;
+      const a2 = sharp ? rand(1.5, 2.75) : rand(0.6, 1.5);
+      const r2 = sharp ? rand(10.5, 14) - diff * 1.5 : rand(13, 20);
+      this.startCurve(Math.random() > 0.5 ? 1 : -1, a2, Math.max(9.5, r2));
+    }
+  }
+  genStep() {
+    const gen = this.gen;
+    let targetCurv = 0;
+    if (gen.mode === "curve") {
+      targetCurv = gen.curveSign / gen.curveRadius;
+      gen.curveRemain -= Math.abs(targetCurv) * DS;
+      if (gen.curveRemain <= 0) {
+        const q = gen.queue.shift();
+        if (q)
+          this.startCurve(q.sign, q.angle, q.radius);
+        else
+          this.planNextManeuver();
+      }
+    } else {
+      gen.remain -= DS;
+      if (gen.remain <= 0)
+        this.planNextManeuver();
+    }
+    gen.curv = lerp(gen.curv, targetCurv, 0.16);
+    gen.a += gen.curv * DS;
+    gen.x += Math.sin(gen.a) * DS;
+    gen.z += -Math.cos(gen.a) * DS;
+    gen.d += DS;
+    this.pts.push({ x: gen.x, z: gen.z, a: gen.a, hw: roadHalfWidth(gen.d), d: gen.d });
+  }
+  ensureRoad(upToIdx) {
+    while (this.pts.length <= upToIdx)
+      this.genStep();
+  }
+  pt(i) {
+    const p = this.pts[clamp(i, 0, this.pts.length - 1)];
+    return p;
+  }
+  distToRoad(x, z, fromIdx, toIdx) {
+    let best = Infinity;
+    for (let i = Math.max(0, fromIdx);i <= Math.min(this.pts.length - 1, toIdx); i += 2) {
+      const p = this.pt(i);
+      const dx = x - p.x;
+      const dz = z - p.z;
+      const dd = dx * dx + dz * dz;
+      if (dd < best)
+        best = dd;
+    }
+    return Math.sqrt(best);
+  }
+  /* ---- icebergs and ice chunks scattered beside the road ---- */
+  spawnScenery() {
+    while (this.bergSpawnIdx < this.pts.length - 6) {
+      const p = this.pt(this.bergSpawnIdx);
+      this.bergSpawnIdx += 9 + Math.floor(Math.random() * 7);
+      if (Math.random() < 0.16)
+        continue;
+      const side = Math.random() > 0.5 ? 1 : -1;
+      const rx = rand(6.5, 15);
+      const rz = rx * rand(0.55, 0.9);
+      const off = p.hw + rx * rand(0.95, 1.5) + rand(1, 9);
+      const nx = Math.cos(p.a);
+      const nz = Math.sin(p.a);
+      const bx = p.x + nx * side * off + rand(-4, 4);
+      const bz = p.z + nz * side * off + rand(-4, 4);
+      if (this.distToRoad(bx, bz, this.bergSpawnIdx - 170, this.bergSpawnIdx + 60) < rx * 0.78 + 4.6)
+        continue;
+      const berg = this.makeBerg(rx, rz, rand(0.9, 1.7));
+      berg.position.set(bx, -0.55, bz);
+      this.scene.add(berg);
+      this.bergs.push({ mesh: berg, x: bx, z: bz });
+    }
+    while (this.chunkSpawnIdx < this.pts.length - 6) {
+      const cp = this.pt(this.chunkSpawnIdx);
+      this.chunkSpawnIdx += 3 + Math.floor(Math.random() * 5);
+      if (Math.random() < 0.3)
+        continue;
+      const cside = Math.random() > 0.5 ? 1 : -1;
+      const cr = rand(0.45, 1.7);
+      const coff = cp.hw + cr + rand(1.2, 13);
+      const cnx = Math.cos(cp.a);
+      const cnz = Math.sin(cp.a);
+      const cx = cp.x + cnx * cside * coff;
+      const cz = cp.z + cnz * cside * coff;
+      if (this.distToRoad(cx, cz, this.chunkSpawnIdx - 120, this.chunkSpawnIdx + 40) < cp.hw + cr + 0.6)
+        continue;
+      const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(cr, 0), this.chunkMat);
+      chunk.scale.y = 0.45;
+      chunk.rotation.set(rand(0, 3), rand(0, 3), rand(0, 3));
+      chunk.position.set(cx, -0.55, cz);
+      this.scene.add(chunk);
+      this.chunks.push({ mesh: chunk, x: cx, z: cz, phase: rand(0, 6.28) });
+    }
+  }
+  pruneScenery() {
+    for (let i = this.bergs.length - 1;i >= 0; i--) {
+      const item = this.bergs[i];
+      const dx = item.x - this.carPos.x;
+      const dz = item.z - this.carPos.z;
+      if (dx * dx + dz * dz > 150 * 150) {
+        this.scene.remove(item.mesh);
+        item.mesh.geometry.dispose();
+        this.bergs.splice(i, 1);
+      }
+    }
+    for (let i = this.chunks.length - 1;i >= 0; i--) {
+      const item = this.chunks[i];
+      const dx = item.x - this.carPos.x;
+      const dz = item.z - this.carPos.z;
+      if (dx * dx + dz * dz > 130 * 130) {
+        this.scene.remove(item.mesh);
+        item.mesh.geometry.dispose();
+        this.chunks.splice(i, 1);
+      }
+    }
+  }
+  /* ---- fresh world for a new run ---- */
+  resetWorld() {
+    this.pts = [];
+    this.gen = this.newGenerator();
+    this.pts.push({ x: 0, z: 72, a: 0, hw: roadHalfWidth(0), d: 0 });
+    this.ensureRoad(190);
+    this.bergSpawnIdx = 14;
+    this.chunkSpawnIdx = 8;
+    for (const b of this.bergs) {
+      this.scene.remove(b.mesh);
+      b.mesh.geometry.dispose();
+    }
+    for (const c of this.chunks) {
+      this.scene.remove(c.mesh);
+      c.mesh.geometry.dispose();
+    }
+    this.bergs = [];
+    this.chunks = [];
+    this.spawnScenery();
+    this.carPos.x = 0;
+    this.carPos.z = 6;
+    this.heading = 0;
+    this.steer = 0;
+    this.steerTarget = 0;
+    this.speed = 11.5;
+    this.carVel.x = 0;
+    this.carVel.z = -this.speed;
+    this.carIdx = 41;
+    this.distance = 0;
+    this.lastReported = -1;
+    this.sinkY = 0;
+    this.spinVel = 0;
+    this.camTarget.set(this.carPos.x, 0, this.carPos.z - 6);
+    for (let i = 0;i < SPRAY_N; i++) {
+      this.sprayLife[i] = 0;
+      this.sprayPos[i * 3 + 1] = -50;
+    }
+    this.cb.onDistance(0);
+  }
+  nearestRoadInfo() {
+    const from = Math.max(0, this.carIdx - 6);
+    const to = Math.min(this.pts.length - 2, this.carIdx + 42);
+    let bestD2 = Infinity;
+    let bestI = this.carIdx;
+    for (let i = from;i <= to; i++) {
+      const a = this.pt(i);
+      const b = this.pt(i + 1);
+      const abx = b.x - a.x;
+      const abz = b.z - a.z;
+      const len2 = abx * abx + abz * abz || 1;
+      const t = clamp(((this.carPos.x - a.x) * abx + (this.carPos.z - a.z) * abz) / len2, 0, 1);
+      const px = a.x + abx * t;
+      const pz = a.z + abz * t;
+      const dx = this.carPos.x - px;
+      const dz = this.carPos.z - pz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestI = i;
+      }
+    }
+    if (bestI > this.carIdx)
+      this.carIdx = bestI;
+    return { dist: Math.sqrt(bestD2), hw: this.pt(bestI).hw };
+  }
+  /* ---- driving physics: speed builds up, the car drifts on ice ---- */
+  stepPhysics(dt) {
+    const targetSpeed = this.state === "menu" ? 11.5 : Math.min(11.5 + this.distance * 0.0045, 19.5);
+    this.speed = lerp(this.speed, targetSpeed, Math.min(1, dt * 0.5));
+    if (this.state === "menu") {
+      const ahead = this.pt(Math.min(this.pts.length - 1, this.carIdx + 13));
+      const desired = Math.atan2(ahead.x - this.carPos.x, -(ahead.z - this.carPos.z));
+      this.steerTarget = clamp(wrapAngle(desired - this.heading) * 1.7, -1, 1);
+    }
+    this.steer = lerp(this.steer, this.steerTarget, Math.min(1, dt * 9));
+    const turnRate = this.steer * 1.5 * (this.speed / 11.5);
+    this.heading += clamp(turnRate, -2.35, 2.35) * dt;
+    const fx = Math.sin(this.heading);
+    const fz = -Math.cos(this.heading);
+    const rx = Math.cos(this.heading);
+    const rz = Math.sin(this.heading);
+    let vFwd = this.carVel.x * fx + this.carVel.z * fz;
+    let vLat = this.carVel.x * rx + this.carVel.z * rz;
+    vFwd = lerp(vFwd, this.speed, Math.min(1, dt * 1.6));
+    vLat *= Math.exp(-2.1 * dt);
+    this.carVel.x = fx * vFwd + rx * vLat;
+    this.carVel.z = fz * vFwd + rz * vLat;
+    this.carPos.x += this.carVel.x * dt;
+    this.carPos.z += this.carVel.z * dt;
+    if (this.state === "playing") {
+      this.distance += Math.sqrt(this.carVel.x ** 2 + this.carVel.z ** 2) * dt;
+      const whole = Math.floor(this.distance);
+      if (whole !== this.lastReported) {
+        this.lastReported = whole;
+        this.cb.onDistance(whole);
+      }
+    }
+    return vLat;
+  }
+  emitParticle(x, y, z, vx, vy, vz, life) {
+    const i = this.sprayCursor;
+    this.sprayCursor = (this.sprayCursor + 1) % SPRAY_N;
+    this.sprayPos[i * 3] = x;
+    this.sprayPos[i * 3 + 1] = y;
+    this.sprayPos[i * 3 + 2] = z;
+    this.sprayVel[i * 3] = vx;
+    this.sprayVel[i * 3 + 1] = vy;
+    this.sprayVel[i * 3 + 2] = vz;
+    this.sprayLife[i] = life;
+  }
+  splashBurst(x, z, count, power) {
+    for (let i = 0;i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = rand(1, power);
+      this.emitParticle(x + rand(-0.8, 0.8), 0.25, z + rand(-0.8, 0.8), Math.cos(a) * sp, rand(2.5, 6.5), Math.sin(a) * sp, rand(0.5, 1.1));
+    }
+  }
+  /* ---- off the ice: spin, splash, sink, then game over ---- */
+  startCrash() {
+    this.state = "crashing";
+    this.crashTimer = 0;
+    this.spinVel = (this.steer >= 0 ? 1 : -1) * rand(2.2, 3.4);
+    this.splashBurst(this.carPos.x, this.carPos.z, 90, 6);
+    this.audio.crash();
+    if (navigator.vibrate)
+      navigator.vibrate(120);
+  }
+  stepCrash(dt) {
+    this.crashTimer += dt;
+    this.heading += this.spinVel * dt;
+    this.spinVel *= Math.exp(-1.6 * dt);
+    this.carVel.x *= Math.exp(-2.4 * dt);
+    this.carVel.z *= Math.exp(-2.4 * dt);
+    this.carPos.x += this.carVel.x * dt;
+    this.carPos.z += this.carVel.z * dt;
+    this.sinkY = Math.min(0.55, this.sinkY + dt * 0.5);
+    if (Math.random() < 0.5)
+      this.splashBurst(this.carPos.x, this.carPos.z, 3, 2.5);
+    if (this.crashTimer > 1.15) {
+      this.state = "over";
+      this.cb.onCrash(Math.floor(this.distance));
+    }
+  }
+  /* ---- redraw the visible stretch of road around the car ---- */
+  updateRoadMesh() {
+    const start = Math.max(0, this.carIdx - 30);
+    const end = Math.min(this.pts.length - 1, start + ROAD_MAX_PTS - 1);
+    const count = end - start + 1;
+    const posAttr = this.roadMesh.geometry.getAttribute("position");
+    const uvAttr = this.roadMesh.geometry.getAttribute("uv");
+    const sposAttr = this.skirtMesh.geometry.getAttribute("position");
+    const pos = posAttr.array;
+    const uv = uvAttr.array;
+    const spos = sposAttr.array;
+    for (let i = 0;i < count; i++) {
+      const p = this.pt(start + i);
+      const nx = Math.cos(p.a);
+      const nz = Math.sin(p.a);
+      const lx = p.x - nx * p.hw;
+      const lz = p.z - nz * p.hw;
+      const rx2 = p.x + nx * p.hw;
+      const rz2 = p.z + nz * p.hw;
+      const o = i * 6;
+      pos[o] = lx;
+      pos[o + 1] = 0;
+      pos[o + 2] = lz;
+      pos[o + 3] = rx2;
+      pos[o + 4] = 0;
+      pos[o + 5] = rz2;
+      const uo = i * 4;
+      uv[uo] = 0;
+      uv[uo + 1] = p.d / 17;
+      uv[uo + 2] = 1;
+      uv[uo + 3] = p.d / 17;
+      spos[o] = lx;
+      spos[o + 1] = 0;
+      spos[o + 2] = lz;
+      spos[o + 3] = lx;
+      spos[o + 4] = -0.9;
+      spos[o + 5] = lz;
+    }
+    const base = count * 6;
+    for (let j = 0;j < count; j++) {
+      const q = this.pt(start + j);
+      const qnx = Math.cos(q.a);
+      const qnz = Math.sin(q.a);
+      const qx = q.x + qnx * q.hw;
+      const qz = q.z + qnz * q.hw;
+      const oo = base + j * 6;
+      spos[oo] = qx;
+      spos[oo + 1] = -0.9;
+      spos[oo + 2] = qz;
+      spos[oo + 3] = qx;
+      spos[oo + 4] = 0;
+      spos[oo + 5] = qz;
+    }
+    this.roadMesh.geometry.setDrawRange(0, (count - 1) * 6);
+    posAttr.needsUpdate = true;
+    uvAttr.needsUpdate = true;
+    this.skirtMesh.geometry.setDrawRange(0, (count - 1) * 12);
+    sposAttr.needsUpdate = true;
+    if (count !== this.lastSkirtCount) {
+      this.lastSkirtCount = count;
+      const idx = [];
+      for (let strip = 0;strip < 2; strip++) {
+        const off = strip * count * 2;
+        for (let q = 0;q < count - 1; q++) {
+          const a = off + q * 2;
+          idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
+      }
+      this.skirtMesh.geometry.setIndex(idx);
+    }
+  }
+  onResize() {
+    const w = this.container.clientWidth || window.innerWidth;
+    const h = this.container.clientHeight || window.innerHeight;
+    this.renderer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.camHeight = clamp(54 / this.camera.aspect, 42, 112);
+  }
+  /* ---- camera follow, snow, spray, bobbing ice chunks ---- */
+  updateVisuals(dt) {
+    const velAng = Math.atan2(this.carVel.x, -this.carVel.z);
+    const driftYaw = this.state === "crashing" || this.state === "over" ? 0 : clamp(wrapAngle(this.heading - velAng), -0.6, 0.6) * 0.55;
+    this.car.position.set(this.carPos.x, -this.sinkY + Math.sin(this.elapsed * 9) * 0.012, this.carPos.z);
+    this.car.rotation.set(0, -this.heading - driftYaw, clamp(-this.steer * 0.045, -0.06, 0.06));
+    if ((this.state === "playing" || this.state === "menu") && Math.abs(this.slipNow) > 1.6) {
+      const fx = Math.sin(this.heading);
+      const fz = -Math.cos(this.heading);
+      const rx = Math.cos(this.heading);
+      const rz = Math.sin(this.heading);
+      for (let s = 0;s < 3; s++) {
+        const side = s % 2 ? 0.85 : -0.85;
+        this.emitParticle(this.carPos.x - fx * 1.5 + rx * side, 0.18, this.carPos.z - fz * 1.5 + rz * side, -this.carVel.x * 0.22 + rand(-0.8, 0.8), rand(1, 2.6), -this.carVel.z * 0.22 + rand(-0.8, 0.8), rand(0.35, 0.7));
+      }
+    }
+    for (let i = 0;i < SPRAY_N; i++) {
+      if (this.sprayLife[i] <= 0)
+        continue;
+      this.sprayLife[i] = this.sprayLife[i] - dt;
+      if (this.sprayLife[i] <= 0) {
+        this.sprayPos[i * 3 + 1] = -50;
+        continue;
+      }
+      this.sprayVel[i * 3 + 1] = this.sprayVel[i * 3 + 1] - 9.5 * dt;
+      this.sprayPos[i * 3] = this.sprayPos[i * 3] + this.sprayVel[i * 3] * dt;
+      this.sprayPos[i * 3 + 1] = this.sprayPos[i * 3 + 1] + this.sprayVel[i * 3 + 1] * dt;
+      this.sprayPos[i * 3 + 2] = this.sprayPos[i * 3 + 2] + this.sprayVel[i * 3 + 2] * dt;
+      if (this.sprayPos[i * 3 + 1] < 0.02)
+        this.sprayPos[i * 3 + 1] = 0.02;
+    }
+    this.sprayGeo.getAttribute("position").needsUpdate = true;
+    const leadX = this.carPos.x + this.carVel.x * 0.5;
+    const leadZ = this.carPos.z + this.carVel.z * 0.5 + (this.state === "menu" ? this.camHeight * 0.36 : 0);
+    const k = Math.min(1, dt * 3.2);
+    this.camTarget.x = lerp(this.camTarget.x, leadX, k);
+    this.camTarget.z = lerp(this.camTarget.z, leadZ, k);
+    const shake = this.state === "crashing" ? Math.max(0, 0.5 - this.crashTimer) * 0.9 : 0;
+    this.camera.position.set(this.camTarget.x + rand(-shake, shake), this.camHeight, this.camTarget.z + this.camHeight * 0.33 + rand(-shake, shake));
+    this.camera.lookAt(this.camTarget.x, 0, this.camTarget.z);
+    this.ocean.position.x = Math.round(this.camTarget.x / OCEAN_TILE) * OCEAN_TILE;
+    this.ocean.position.z = Math.round(this.camTarget.z / OCEAN_TILE) * OCEAN_TILE;
+    this.sun.position.set(this.camTarget.x + 34, 62, this.camTarget.z + 22);
+    this.sun.target.position.set(this.camTarget.x, 0, this.camTarget.z);
+    for (let n = 0;n < SNOW_N; n++) {
+      const o = n * 3;
+      this.snowPos[o] = this.snowPos[o] + this.snowVel[o] * dt;
+      this.snowPos[o + 1] = this.snowPos[o + 1] + this.snowVel[o + 1] * dt;
+      this.snowPos[o + 2] = this.snowPos[o + 2] + this.snowVel[o + 2] * dt;
+      if (this.snowPos[o + 1] < 0)
+        this.snowPos[o + 1] = this.snowPos[o + 1] + 26;
+      const dx = this.snowPos[o] - this.camTarget.x;
+      const dz = this.snowPos[o + 2] - this.camTarget.z;
+      if (dx > 48)
+        this.snowPos[o] = this.snowPos[o] - 96;
+      else if (dx < -48)
+        this.snowPos[o] = this.snowPos[o] + 96;
+      if (dz > 48)
+        this.snowPos[o + 2] = this.snowPos[o + 2] - 96;
+      else if (dz < -48)
+        this.snowPos[o + 2] = this.snowPos[o + 2] + 96;
+    }
+    this.snowGeo.getAttribute("position").needsUpdate = true;
+    for (const ch of this.chunks) {
+      ch.mesh.position.y = -0.55 + Math.sin(this.elapsed * 0.9 + ch.phase) * 0.07;
+    }
+    this.updateRoadMesh();
+  }
+  /* ---- main game loop ---- */
+  frame(now) {
+    try {
+      const dt = Math.min((now - this.lastTime) / 1000, 0.1);
+      this.lastTime = now;
+      if (this.state !== "paused") {
+        this.elapsed += dt;
+        this.accumulator += dt;
+        const STEP = 1 / 60;
+        while (this.accumulator >= STEP) {
+          this.accumulator -= STEP;
+          if (this.state === "playing" || this.state === "menu") {
+            this.slipNow = this.stepPhysics(STEP);
+            this.ensureRoad(this.carIdx + 200);
+            const info = this.nearestRoadInfo();
+            if (this.state === "playing" && this.distance > 4 && info.dist > info.hw - 0.72) {
+              this.startCrash();
+              break;
+            }
+            if (this.state === "menu" && info.dist > info.hw + 6) {
+              this.resetWorld();
+              break;
+            }
+          } else if (this.state === "crashing") {
+            this.stepCrash(STEP);
+          } else {
+            break;
+          }
+        }
+        this.sceneryTimer += dt;
+        if (this.sceneryTimer > 0.6) {
+          this.sceneryTimer = 0;
+          this.spawnScenery();
+          this.pruneScenery();
+          if (this.carIdx > 900) {
+            const drop = this.carIdx - 300;
+            this.pts.splice(0, drop);
+            this.carIdx -= drop;
+            this.bergSpawnIdx -= drop;
+            this.chunkSpawnIdx -= drop;
+          }
+        }
+        this.updateVisuals(dt);
+        this.audio.update(this.speed, this.slipNow, this.state === "playing" || this.state === "menu");
+      }
+      this.renderer.render(this.scene, this.camera);
+    } catch (e) {
+      console.error("IceDrift frame error", e);
+    }
+  }
+}
+
+/* =====================================================================
+   SCREENS & BUTTONS — menu, pause and "Ice gave way" panels, the
+   DISTANCE / BEST display, steer buttons, mute, and saving the best
+   distance in localStorage so it is remembered on this device.
+   ===================================================================== */
+var BEST_KEY = "arctic-ice-drift-offline-best";
+var memoryBest = 0;
+function loadBest() {
+  try {
+    const v = Number(localStorage.getItem(BEST_KEY));
+    if (Number.isFinite(v) && v > 0)
+      memoryBest = Math.floor(v);
+  } catch {}
+  return memoryBest;
+}
+function saveBest(v) {
+  memoryBest = v;
+  try {
+    localStorage.setItem(BEST_KEY, String(v));
+  } catch {}
+}
+function el(id) {
+  return document.getElementById(id);
+}
+var host = el("game");
+host.innerHTML = "";
+var hudDist = el("hudDist");
+var hudBest = el("hudBest");
+var menuBest = el("menuBest");
+var overDist = el("overDist");
+var overBest = el("overBest");
+var newBestTag = el("newBestTag");
+var hint = el("hint");
+var pauseBtn = el("pauseBtn");
+var muteBtn = el("muteBtn");
+var iconPause = el("iconPause");
+var iconPlay = el("iconPlay");
+var iconSound = el("iconSound");
+var panels = {
+  menu: el("menuPanel"),
+  paused: el("pausePanel"),
+  over: el("overPanel"),
+  leaderboard: el("leaderboardPanel"),
+  store: el("storePanel")
+};
+var returnScreen = "menu";
+var steerL = el("steerL");
+var steerR = el("steerR");
+var best = loadBest();
+var screen = "menu";
+var muted = false;
+var hasSteered = false;
+var distanceNow = 0;
+
+/* =====================================================================
+   PLAYER PROFILE, COINS, STORE & LEADERBOARD
+   ---------------------------------------------------------------------
+   The first time, the game asks for a player name. The name, best
+   distance, coins, owned car colours and top scores are saved in
+   localStorage, so the same device remembers the player automatically.
+
+   Coins: a new player gets a 100-coin welcome bonus, and every run
+   earns 1 coin for each 25 metres. In the online game, the daily
+   top 3 also receive 500 / 300 / 150 coins (DAILY_TOP3_REWARDS).
+   ===================================================================== */
+var PROFILE_KEY = "arctic-ice-drift-threejs-profile-v1";
+var WELCOME_COINS = 100;
+var DAILY_TOP3_REWARDS = [500, 300, 150];
+
+/* WORLDWIDE LEADERBOARD:
+   Put your server address here, for example
+     var WORLDWIDE_API_BASE = "https://your-server.com/api";
+   Your server needs two routes:
+     POST /scores       { "name": "Miruthula", "score": 1234 }
+                        -> checks the name is unique, saves the score
+     GET  /leaderboard  -> [{ "name": "Miruthula", "score": 1234 }, ...]
+   Leave it empty and the leaderboard shows scores from this device. */
+var WORLDWIDE_API_BASE = "";
+
+var CAR_SKINS = [
+  { id: "orange", name: "Sunset Orange", price: 0,   body: 0xf97316, stripe: 0x7c2d12, css: "#f97316" },
+  { id: "red",    name: "Crimson Red",   price: 100, body: 0xef4444, stripe: 0x450a0a, css: "#ef4444" },
+  { id: "blue",   name: "Ice Blue",      price: 150, body: 0x38bdf8, stripe: 0x082f49, css: "#38bdf8" },
+  { id: "green",  name: "Aurora Green",  price: 200, body: 0x22c55e, stripe: 0x052e16, css: "#22c55e" },
+  { id: "purple", name: "Violet Drift",  price: 250, body: 0xa855f7, stripe: 0x2e1065, css: "#a855f7" },
+  { id: "pink",   name: "Arctic Pink",   price: 300, body: 0xec4899, stripe: 0x500724, css: "#ec4899" },
+  { id: "gold",   name: "Golden Car",    price: 400, body: 0xfacc15, stripe: 0x713f12, css: "#facc15" },
+  { id: "white",  name: "Snow White",    price: 500, body: 0xf8fafc, stripe: 0x0f172a, css: "#f8fafc" }
+];
+
+function defaultProfile() {
+  return { name: "", coins: WELCOME_COINS, owned: ["orange"], equipped: "orange", scores: [] };
+}
+function cleanScoreList(scores) {
+  var bestByPlayer = new Map();
+  (Array.isArray(scores) ? scores : []).forEach(function (entry) {
+    if (!entry || typeof entry.name !== "string") return;
+    var name = entry.name.trim().replace(/\\s+/g, " ");
+    var key = name.toLocaleLowerCase();
+    var score = Math.max(0, Math.floor(Number(entry.score) || 0));
+    if (!name || !key || !score) return;
+    var previous = bestByPlayer.get(key);
+    if (!previous || score > previous.score) {
+      bestByPlayer.set(key, { name: name, score: score, date: entry.date || "" });
+    }
+  });
+  return Array.from(bestByPlayer.values())
+    .sort(function (a, b) { return b.score - a.score; })
+    .slice(0, 50);
+}
+function loadProfile() {
+  try {
+    var saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      var p = defaultProfile();
+      p.name = typeof saved.name === "string" ? saved.name : "";
+      p.coins = Number.isFinite(saved.coins) ? Math.max(0, Math.floor(saved.coins)) : WELCOME_COINS;
+      p.owned = Array.isArray(saved.owned) && saved.owned.length ? saved.owned : ["orange"];
+      p.equipped = CAR_SKINS.some(function (s) { return s.id === saved.equipped; }) ? saved.equipped : "orange";
+      p.scores = cleanScoreList(saved.scores);
+      return p;
+    }
+  } catch (e) {}
+  return defaultProfile();
+}
+var profile = loadProfile();
+function saveProfile() {
+  try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); } catch (e) {}
+}
+function skinById(id) {
+  return CAR_SKINS.find(function (s) { return s.id === id; }) || CAR_SKINS[0];
+}
+function renderProfile() {
+  el("menuPlayer").textContent = profile.name || "Guest";
+  el("menuCoins").textContent = String(profile.coins);
+  el("storeCoins").textContent = String(profile.coins);
+  el("nameBox").hidden = !!profile.name;
+}
+function applySkin() {
+  if (typeof game === "undefined" || !game || !game.bodyMat) return;
+  var skin = skinById(profile.equipped);
+  game.bodyMat.color.setHex(skin.body);
+  game.stripeMat.color.setHex(skin.stripe);
+}
+/* Ask for the name once; after that this device remembers the player. */
+function ensurePlayerName() {
+  if (profile.name) return true;
+  var input = el("playerNameInput");
+  var name = input.value.trim().replace(/\s+/g, " ");
+  if (name.length < 2 || name.length > 16 || !/^[A-Za-z0-9 _-]+$/.test(name)) {
+    el("nameMsg").textContent = "Please type a name with 2-16 letters or numbers.";
+    input.focus();
+    return false;
+  }
+  /* On one device there is one remembered player. In the worldwide
+     game the server also rejects a name another player already took. */
+  profile.name = name;
+  saveProfile();
+  renderProfile();
+  return true;
+}
+function recordScore(finalDistance) {
+  var playerName = (profile.name || "Guest").trim().replace(/\\s+/g, " ");
+  var playerKey = playerName.toLocaleLowerCase();
+  var entry = {
+    name: playerName,
+    score: Math.max(0, Math.floor(finalDistance)),
+    date: new Date().toISOString().slice(0, 10)
+  };
+  /* Keep one leaderboard row per player on this device: update only
+     when this run beats that player's previous best. */
+  profile.scores = cleanScoreList(profile.scores);
+  var previous = profile.scores.find(function (row) {
+    return row.name.trim().toLocaleLowerCase() === playerKey;
+  });
+  if (!previous) {
+    profile.scores.push(entry);
+  } else if (entry.score > previous.score) {
+    previous.score = entry.score;
+    previous.date = entry.date;
+    previous.name = playerName;
+  }
+  profile.scores = cleanScoreList(profile.scores);
+  var savedEntry = profile.scores.find(function (row) {
+    return row.name.trim().toLocaleLowerCase() === playerKey;
+  });
+  var earned = Math.floor(finalDistance / 25);
+  profile.coins += earned;
+  saveProfile();
+  submitScoreToWorldwideLeaderboard(finalDistance);
+  return { earned: earned, rank: savedEntry ? profile.scores.indexOf(savedEntry) + 1 : 0 };
+}
+function renderLeaderboardRows(rows) {
+  var list = el("leaderboardList");
+  list.innerHTML = "";
+  if (!rows.length) {
+    var empty = document.createElement("div");
+    empty.className = "list-row";
+    empty.textContent = "No scores yet — finish a run to be first.";
+    list.appendChild(empty);
+    return;
+  }
+  rows.slice(0, 10).forEach(function (row, i) {
+    var div = document.createElement("div");
+    div.className = "list-row";
+    var rank = document.createElement("span"); rank.className = "rank"; rank.textContent = "#" + (i + 1);
+    var who = document.createElement("span"); who.className = "who"; who.textContent = row.name;
+    var when = document.createElement("span"); when.className = "when"; when.textContent = row.date || "";
+    var score = document.createElement("span"); score.className = "score"; score.textContent = row.score + " m";
+    div.append(rank, who, when, score);
+    list.appendChild(div);
+  });
+}
+async function openLeaderboard() {
+  returnScreen = (screen === "over") ? "over" : "menu";
+  show("leaderboard");
+  if (WORLDWIDE_API_BASE) {
+    el("leaderboardNote").textContent = "Worldwide top scores.";
+    var world = await loadWorldwideLeaderboard();
+    if (world) { renderLeaderboardRows(world); return; }
+  }
+  el("leaderboardNote").textContent = "Top scores saved on this device. The online game link shows the worldwide leaderboard.";
+  renderLeaderboardRows(profile.scores);
+}
+function renderStore() {
+  renderProfile();
+  var grid = el("storeGrid");
+  grid.innerHTML = "";
+  CAR_SKINS.forEach(function (skin) {
+    var owned = profile.owned.includes(skin.id);
+    var equipped = profile.equipped === skin.id;
+    var card = document.createElement("button");
+    card.type = "button";
+    card.className = "skin-card" + (equipped ? " equipped" : "");
+    var swatch = document.createElement("span");
+    swatch.className = "swatch"; swatch.style.background = skin.css;
+    var name = document.createElement("span");
+    name.className = "skin-name"; name.textContent = skin.name;
+    var price = document.createElement("span");
+    price.className = "skin-price";
+    price.textContent = equipped ? "Equipped" : owned ? "Tap to equip" : skin.price + " coins";
+    card.append(swatch, name, price);
+    card.addEventListener("click", function () { buyOrEquipSkin(skin); });
+    grid.appendChild(card);
+  });
+}
+function buyOrEquipSkin(skin) {
+  var msg = el("storeMsg");
+  if (!profile.owned.includes(skin.id)) {
+    if (profile.coins < skin.price) {
+      msg.textContent = "You need " + (skin.price - profile.coins) + " more coins for " + skin.name + ".";
+      return;
+    }
+    profile.coins -= skin.price;
+    profile.owned.push(skin.id);
+    msg.textContent = skin.name + " bought and equipped.";
+  } else {
+    msg.textContent = skin.name + " equipped.";
+  }
+  profile.equipped = skin.id;
+  saveProfile();
+  applySkin();
+  renderStore();
+}
+function openStore() {
+  returnScreen = (screen === "over") ? "over" : "menu";
+  el("storeMsg").textContent = "";
+  renderStore();
+  show("store");
+}
+/* Worldwide server calls (used only when WORLDWIDE_API_BASE is set). */
+async function submitScoreToWorldwideLeaderboard(score) {
+  if (!WORLDWIDE_API_BASE || !profile.name) return null;
+  try {
+    var r = await fetch(WORLDWIDE_API_BASE + "/scores", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: profile.name, score: score })
+    });
+    return await r.json();
+  } catch (e) { return null; }
+}
+async function loadWorldwideLeaderboard() {
+  if (!WORLDWIDE_API_BASE) return null;
+  try {
+    var r = await fetch(WORLDWIDE_API_BASE + "/leaderboard");
+    var data = await r.json();
+    return Array.isArray(data) ? data : null;
+  } catch (e) { return null; }
+}
+
+function renderHud() {
+  hudDist.textContent = String(distanceNow);
+  hudBest.textContent = String(Math.max(best, distanceNow));
+  menuBest.textContent = String(best);
+  renderProfile();
+  hint.hidden = !(screen === "playing" && !hasSteered && distanceNow < 60);
+}
+/* Show one screen: menu / playing / paused / over. */
+function show(next) {
+  screen = next;
+  panels.menu.hidden = next !== "menu";
+  panels.paused.hidden = next !== "paused";
+  panels.over.hidden = next !== "over";
+  panels.leaderboard.hidden = next !== "leaderboard";
+  panels.store.hidden = next !== "store";
+  steerL.hidden = steerR.hidden = next !== "playing";
+  iconPause.style.display = next === "paused" ? "none" : "";
+  iconPlay.style.display = next === "paused" ? "" : "none";
+  pauseBtn.setAttribute("aria-label", next === "paused" ? "Resume game" : "Pause game");
+  renderHud();
+}
+/* Start the engine; it reports distance and crashes back to us. */
+var game = new IceDriftGame(host, {
+  onDistance: (d) => {
+    distanceNow = d;
+    renderHud();
+  },
+  onCrash: (final) => {
+    const isNewBest = final > best;
+    if (isNewBest) {
+      best = final;
+      saveBest(best);
+    }
+    const result = recordScore(final);
+    overDist.textContent = String(final);
+    overBest.textContent = String(best);
+    newBestTag.hidden = !(isNewBest && final > 30);
+    const coinsEl = el("coinsEarned");
+    coinsEl.textContent = "+" + result.earned + " coins  -  you now have " + profile.coins + " coins";
+    coinsEl.hidden = result.earned <= 0;
+    const rankEl = el("overRank");
+    rankEl.textContent = result.rank > 0 ? "#" + result.rank + " on this device leaderboard" : "";
+    rankEl.hidden = !(result.rank > 0 && result.rank <= 10);
+    show("over");
+  }
+});
+function startRun() {
+  if (!ensurePlayerName()) { show("menu"); return; }
+  hasSteered = false;
+  distanceNow = 0;
+  game.start();
+  show("playing");
+}
+function goMenu() {
+  game.toMenu();
+  distanceNow = 0;
+  show("menu");
+}
+function togglePause() {
+  if (screen === "playing" && game.state !== "playing") return; // mid-crash
+  if (screen === "playing") {
+    game.pause();
+    show("paused");
+  } else if (screen === "paused") {
+    game.resume();
+    show("playing");
+  }
+}
+applySkin();
+renderProfile();
+el("leaderboardBtn").addEventListener("click", openLeaderboard);
+el("storeBtn").addEventListener("click", openStore);
+el("closeLeaderboardBtn").addEventListener("click", () => show(returnScreen));
+el("closeStoreBtn").addEventListener("click", () => show(returnScreen));
+el("playerNameInput").addEventListener("keydown", (e) => {
+  if (e.code === "Enter") startRun();
+});
+el("startBtn").addEventListener("click", startRun);
+el("againBtn").addEventListener("click", startRun);
+el("restartBtn").addEventListener("click", startRun);
+el("resumeBtn").addEventListener("click", togglePause);
+el("menuBtnOver").addEventListener("click", goMenu);
+el("menuBtnPause").addEventListener("click", goMenu);
+pauseBtn.addEventListener("click", togglePause);
+muteBtn.addEventListener("click", () => {
+  muted = !muted;
+  game.setMuted(muted);
+  iconSound.style.opacity = muted ? "0.35" : "1";
+  muteBtn.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+  if (!muted)
+    game.click();
+});
+/* On-screen steer buttons (hold to steer). */
+function bindSteer(btn, dir) {
+  const on = (e) => {
+    e.preventDefault();
+    btn.classList.add("held");
+    hasSteered = true;
+    game.setButtonSteer(dir);
+    renderHud();
+  };
+  const off = (e) => {
+    e.preventDefault();
+    btn.classList.remove("held");
+    game.setButtonSteer(0);
+  };
+  btn.addEventListener("pointerdown", on);
+  btn.addEventListener("pointerup", off);
+  btn.addEventListener("pointerleave", off);
+  btn.addEventListener("pointercancel", off);
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+}
+bindSteer(steerL, -1);
+bindSteer(steerR, 1);
+host.addEventListener("pointerdown", () => {
+  if (screen === "playing") {
+    hasSteered = true;
+    renderHud();
+  }
+});
+document.addEventListener("ice-drift-autopause", () => {
+  if (screen === "playing")
+    show("paused");
+});
+/* Esc / P pauses, Space / Enter starts. */
+window.addEventListener("keydown", (e) => {
+  if (e.target && e.target.tagName === "INPUT")
+    return;
+  if (e.code === "Escape" || e.code === "KeyP") {
+    togglePause();
+    return;
+  }
+  if (e.code === "Space" || e.code === "Enter") {
+    if (e.target?.tagName === "BUTTON")
+      return;
+    if (screen === "menu" || screen === "over") {
+      e.preventDefault();
+      startRun();
+    } else if (screen === "paused") {
+      e.preventDefault();
+      togglePause();
+    }
+  }
+});
+show("menu");
+
+}); /* ---- end of the Three.js CDN load ---- */
+
+</script>
+
+
+</body></html>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d18">
+  <title>TM Gaming Zone</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;background:#080d18;color:#f4f7ff;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+    header{display:flex;align-items:center;justify-content:space-between;padding:20px clamp(18px,5vw,64px);border-bottom:1px solid #1c2b42;background:#0b1322}
+    .logo{font-weight:900;letter-spacing:.08em;font-size:1.15rem}.logo span{color:#56c8ff}
+    nav a{color:#c7d5e8;text-decoration:none;margin-left:20px;font-size:.95rem}
+    .hero{padding:64px 20px 38px;text-align:center;background:radial-gradient(ellipse at top,#16345b 0%,#0b1527 48%,#080d18 78%)}
+    .eyebrow{color:#70d5ff;text-transform:uppercase;letter-spacing:.2em;font-size:.75rem;font-weight:800}
+    h1{font-size:clamp(2.2rem,7vw,4.6rem);line-height:1.02;margin:14px 0}
+    .hero p{color:#aebdd2;max-width:620px;margin:0 auto;line-height:1.65}
+    main{max-width:1100px;margin:0 auto;padding:28px 18px 70px}
+    .section-title{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:18px 0}
+    h2{margin:0;font-size:1.5rem}.muted{color:#8ea1ba;font-size:.9rem}
+    .card{overflow:hidden;border:1px solid #263a55;border-radius:20px;background:linear-gradient(145deg,#14243b,#0d1728);display:grid;grid-template-columns:1.1fr .9fr;box-shadow:0 18px 55px #0005}
+    .art{min-height:260px;display:grid;place-items:center;background:radial-gradient(circle at 50% 65%,#5acaff55,transparent 42%),linear-gradient(145deg,#183c61,#091525);position:relative}
+    .art:before{content:"";position:absolute;inset:0;background:linear-gradient(150deg,transparent 40%,#b8eaff22 41%,transparent 43%),linear-gradient(25deg,transparent 55%,#b8eaff18 56%,transparent 58%)}
+    .ice{font-size:clamp(4rem,12vw,7rem);filter:drop-shadow(0 12px 16px #0008);z-index:1}
+    .details{padding:clamp(22px,4vw,38px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+    .tag{font-size:.72rem;color:#80ddff;background:#123b59;border:1px solid #24648b;padding:6px 10px;border-radius:99px;font-weight:700}
+    h3{font-size:1.8rem;margin:16px 0 8px}.details p{color:#aebdd2;line-height:1.6;margin:0 0 22px}
+    .play{display:inline-block;text-decoration:none;background:#43c7ff;color:#041321;font-weight:900;padding:13px 23px;border-radius:12px;box-shadow:0 8px 25px #43c7ff33}
+    .play:focus,.play:hover{background:#8ce2ff}
+    footer{text-align:center;color:#7589a4;border-top:1px solid #1c2b42;padding:25px 15px;font-size:.85rem}
+    @media(max-width:700px){header{padding:16px}nav a{margin-left:12px;font-size:.85rem}.card{grid-template-columns:1fr}.art{min-height:190px}.hero{padding-top:48px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">TM <span>GAMING</span> ZONE</div>
+    <nav><a href="#games">Games</a><a href="#about">About</a></nav>
+  </header>
+  <section class="hero">
+    <div class="eyebrow">Play • Explore • Compete</div>
+    <h1>ENTER THE<br>GAME ZONE</h1>
+    <p>Discover browser games and challenge yourself. No app installation required — choose a game and play.</p>
+  </section>
+  <main id="games">
+    <div class="section-title">
+      <div><div class="eyebrow">Featured game</div><h2>Choose your next challenge</h2></div>
+      <span class="muted">1 game available</span>
+    </div>
+    <article class="card">
+      <div class="art" aria-hidden="true"><div class="ice">🏎️</div></div>
+      <div class="details">
+        <span class="tag">RACING • ARCADE</span>
+        <h3>Arctic Ice Drift</h3>
+        <p>Stay on the ice, steer through the frozen road and beat your best distance. How far can you drift?</p>
+        <a class="play" href="arctic-ice-drift-fixed.html">▶ PLAY NOW</a>
+      </div>
+    </article>
+    <section id="about" style="padding-top:38px">
+      <h2>About TM Gaming Zone</h2>
+      <p class="muted">A growing collection of free browser games. More games coming soon.</p>
+    </section>
+  </main>
+  <footer>© TM Gaming Zone • Play fair and have fun.</footer>
+</body>
+</html>
