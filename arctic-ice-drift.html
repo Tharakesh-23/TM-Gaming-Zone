@@ -2070,20 +2070,6 @@ host.addEventListener("pointerdown", () => {
     renderHud();
   }
 });
-/* Save a copy of this very file. */
-el("downloadBtn").addEventListener("click", () => {
-  game.click();
-  const html = `<!doctype html>
-` + document.documentElement.outerHTML;
-  const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "arctic-ice-drift-threejs.html";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-});
 document.addEventListener("ice-drift-autopause", () => {
   if (screen === "playing")
     show("paused");
