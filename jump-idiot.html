@@ -1,0 +1,1085 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<link rel="icon" href="data:," />
+<title>Jump, Idiot</title>
+
+<!-- ============================================================
+     JUMP, IDIOT — single-file HTML game
+     Hold to charge. Release to jump. Regret.
+     Everything is in this one file: the style block below,
+     then the page, then the game coding in one script block.
+     ============================================================ -->
+
+<style>
+  /* ---------- Page look: black outside, cream game card, serif type ---------- */
+  * {
+    box-sizing: border-box;
+    /* No blink/flash/highlight when the screen is pressed to charge. */
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    /* No blink anywhere: no CSS animation or transition runs in this game. */
+    animation: none !important;
+    transition: none !important;
+  }
+  *::selection { background: transparent; }
+  input::selection { background: rgba(245,179,1,.45); }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    overscroll-behavior: none;
+    background: #000; /* black everywhere outside the phone/game card */
+  }
+  body {
+    font-family: Georgia, "Times New Roman", Times, serif;
+    color: #16130c;
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  button { font-family: inherit; cursor: pointer; min-height: 40px; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #16130c; outline-offset: 2px; }
+
+  /* The game column: phone-width, centred on desktop too */
+  #app {
+    width: min(100vw, 480px);
+    height: 100dvh;
+    margin: 0 auto;
+    display: flex; flex-direction: column;
+    /* cream paper with faint dots */
+    background-color: #f7f0dc;
+    background-image: radial-gradient(rgba(22,19,12,.13) 1.2px, transparent 1.3px);
+    background-size: 22px 22px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,.14);
+    overflow: hidden;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  /* ---------- Header ---------- */
+  header { padding: 16px 18px 4px; text-align: center; }
+  h1 {
+    margin: 0; font-size: clamp(34px, 10vw, 46px);
+    letter-spacing: .04em; font-weight: 900; line-height: 1;
+  }
+  .tagline {
+    margin: 7px 0 0; font-size: 12px; font-weight: 700;
+    letter-spacing: .34em; text-indent: .34em;
+  }
+
+  /* ---------- Score row + buttons ---------- */
+  .row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 12px 16px 0; flex-wrap: wrap;
+  }
+  .scores { font-size: 14px; font-weight: 700; letter-spacing: .12em; }
+  .scores b { font-size: 19px; }
+  .scores .sep { opacity: .35; margin: 0 6px; }
+  .btns { display: flex; gap: 8px; }
+  .pill {
+    background: #16130c; color: #f7f0dc; border: 2px solid #16130c;
+    border-radius: 999px; padding: 7px 14px;
+    font-size: 13px; font-weight: 700; letter-spacing: .06em;
+  }
+  .pill.ghost { background: transparent; color: #16130c; }
+
+  /* ---------- Player / coins row ---------- */
+  .player-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 9px 16px 0; font-size: 12px;
+    letter-spacing: .14em; font-weight: 700; flex-wrap: wrap;
+  }
+  .player-row .who { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .player-row .name {
+    font-size: 14px; letter-spacing: .04em; max-width: 150px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #editNameBtn {
+    background: none; border: 0; min-height: 36px; min-width: 36px;
+    font-size: 15px; padding: 4px; color: #16130c;
+  }
+  .coin-dot {
+    display: inline-block; width: 13px; height: 13px; border-radius: 50%;
+    background: #f5b301; border: 2px solid #16130c; vertical-align: -2px;
+    margin-right: 5px;
+  }
+
+  /* ---------- Play area ---------- */
+  #stage {
+    position: relative; flex: 1; min-height: 0; touch-action: none;
+    outline: none; -webkit-tap-highlight-color: transparent;
+    user-select: none; -webkit-user-select: none;
+  }
+  #stage:active, #game:active { background: transparent; }
+  #game {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    outline: none; -webkit-tap-highlight-color: transparent;
+  }
+  #chargeWrap {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+    width: min(62%, 280px); height: 10px; border: 2px solid #16130c;
+    border-radius: 999px; background: rgba(255,255,255,.55);
+    /* Always on screen as a steady empty track, so pressing, holding
+       and releasing never makes anything appear, disappear or flash.
+       Only the fill inside grows (and drains) smoothly. */
+    opacity: 1; pointer-events: none; overflow: hidden;
+  }
+  #chargeBar { height: 100%; width: 0%; background: #16130c; border-radius: 999px; }
+
+  footer {
+    text-align: center; padding: 8px 12px 16px;
+    font-size: 12px; font-weight: 700; letter-spacing: .3em; text-indent: .3em;
+  }
+
+  /* ---------- Overlays / cards ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 20;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(22,19,12,.45); padding: 18px;
+  }
+  .overlay.open { display: flex; }
+  .card {
+    width: min(100%, 400px); max-height: 90dvh; overflow-y: auto;
+    background: #fff6d8; border: 3px solid #16130c; border-radius: 22px;
+    padding: 24px 22px; text-align: center;
+    box-shadow: 0 14px 0 rgba(22,19,12,.9);
+  }
+  .card h2 { margin: 0 0 6px; font-size: 28px; letter-spacing: .03em; }
+  .card p { margin: 6px 0; line-height: 1.45; }
+  .big-score { font-size: 76px; font-weight: 900; line-height: 1; margin: 4px 0 2px; }
+  .roast { font-size: 19px; font-style: italic; margin: 8px 0 4px; }
+  .miss-line { font-size: 14px; letter-spacing: .08em; font-weight: 700; }
+  .coins-line { font-size: 14px; font-weight: 700; color: #8a6200; }
+  .card .actions { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+  .btn-main {
+    width: 100%; min-height: 54px; border: 3px solid #16130c; border-radius: 999px;
+    background: #16130c; color: #f7f0dc;
+    font-size: 17px; font-weight: 900; letter-spacing: .22em; text-indent: .22em;
+  }
+  .btn-soft {
+    width: 100%; min-height: 50px; border: 3px solid #16130c; border-radius: 999px;
+    background: transparent; color: #16130c;
+    font-size: 15px; font-weight: 900; letter-spacing: .18em; text-indent: .18em;
+  }
+  .welcome { font-weight: 700; color: #8a6200; }
+  .error { color: #b3261e; font-weight: 700; min-height: 20px; font-size: 14px; }
+  input[type="text"] {
+    width: 100%; min-height: 52px; margin-top: 12px;
+    border: 3px solid #16130c; border-radius: 14px; background: #fffdf4;
+    padding: 12px 14px; font-family: inherit; font-size: 18px; text-align: center;
+  }
+
+  /* ---------- Leaderboard list ---------- */
+  .board { text-align: left; margin: 14px 0 4px; }
+  .board .line {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-bottom: 2px dotted rgba(22,19,12,.3);
+    font-size: 16px;
+  }
+  .board .line.me { background: rgba(245,179,1,.28); border-radius: 10px; border-bottom-color: transparent; }
+  .board .rank { font-weight: 900; width: 34px; }
+  .board .pname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .board .pscore { font-weight: 900; font-size: 18px; }
+  .board .empty { text-align: center; padding: 16px 0; font-style: italic; }
+  .small-note { font-size: 12px; letter-spacing: .1em; opacity: .65; font-weight: 700; }
+
+  /* ---------- Store grid ---------- */
+  .store-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0 4px;
+  }
+  .swatch {
+    border: 3px solid #16130c; border-radius: 16px; background: #fffdf4;
+    padding: 14px 8px 12px; text-align: center;
+  }
+  .swatch .blob {
+    width: 52px; height: 52px; margin: 0 auto 8px; border-radius: 50%;
+    border: 3px solid #16130c; position: relative;
+  }
+  .swatch .blob::before, .swatch .blob::after {
+    content: ""; position: absolute; top: 19px; width: 6px; height: 8px;
+    border-radius: 50%; background: #16130c;
+  }
+  .swatch .blob::before { left: 14px; }
+  .swatch .blob::after { right: 14px; }
+  .swatch .blob i {
+    position: absolute; left: 50%; top: 33px; width: 14px; height: 3px;
+    background: #16130c; transform: translateX(-50%); border-radius: 2px;
+  }
+  .swatch .cname { font-weight: 900; font-size: 14px; }
+  .swatch button {
+    width: 100%; min-height: 42px; margin-top: 9px;
+    border: 2px solid #16130c; border-radius: 999px;
+    background: #16130c; color: #f7f0dc;
+    font-size: 13px; font-weight: 900; letter-spacing: .04em;
+  }
+  .swatch button:disabled { opacity: .45; cursor: default; }
+  .swatch button.equip { background: transparent; color: #16130c; }
+  .swatch button.equipped { background: #f5b301; color: #16130c; opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <h1>JUMP, IDIOT.</h1>
+    <p class="tagline">HOLD. RELEASE. REGRET.</p>
+  </header>
+
+  <div class="row">
+    <div class="scores">SCORE <b id="scoreVal">0</b><span class="sep">|</span>BEST <b id="bestVal">0</b></div>
+    <div class="btns">
+      <button class="pill ghost" id="storeBtn" type="button">Store</button>
+      <button class="pill" id="boardBtn" type="button">Leaderboard</button>
+      <button class="pill ghost" id="soundBtn" type="button" aria-pressed="true">Sound on</button>
+    </div>
+  </div>
+
+  <div class="player-row">
+    <div class="who">PLAYER <span class="name" id="playerName">—</span>
+      <button id="editNameBtn" type="button" aria-label="Change player name" title="Change name">✎</button>
+    </div>
+    <div><span class="coin-dot"></span>COINS <span id="coinVal">0</span></div>
+  </div>
+
+  <div id="stage">
+    <canvas id="game"></canvas>
+    <div id="chargeWrap"><div id="chargeBar"></div></div>
+  </div>
+
+  <footer>HOLD TO CHARGE. RELEASE TO JUMP.</footer>
+</div>
+
+<!-- First-time name card -->
+<div class="overlay" id="nameOverlay" role="dialog" aria-modal="true" aria-labelledby="nameTitle">
+  <div class="card">
+    <h2 id="nameTitle">WHO'S JUMPING?</h2>
+    <p>Pick a player name. It stays saved on this device.</p>
+    <p class="welcome" id="welcomeLine">New player? You get 100 welcome coins.</p>
+    <input type="text" id="nameInput" maxlength="16" placeholder="Your name" autocomplete="off" />
+    <p class="error" id="nameError"></p>
+    <div class="actions">
+      <button class="btn-main" id="nameSaveBtn" type="button">START</button>
+    </div>
+  </div>
+</div>
+
+<!-- Game-over card -->
+<div class="overlay" id="overOverlay" role="dialog" aria-modal="true" aria-labelledby="overTitle">
+  <div class="card">
+    <h2 id="overTitle">GAME OVER</h2>
+    <div class="big-score" id="finalScore">0</div>
+    <p class="roast" id="roastLine">It's literally one button.</p>
+    <p class="miss-line" id="missLine">Best: 0 · Missed by 0 px</p>
+    <p class="coins-line" id="runCoins"></p>
+    <div class="actions">
+      <button class="btn-main" id="againBtn" type="button">AGAIN</button>
+      <button class="btn-soft" id="overBoardBtn" type="button">Leaderboard</button>
+    </div>
+  </div>
+</div>
+
+<!-- Leaderboard card -->
+<div class="overlay" id="boardOverlay" role="dialog" aria-modal="true" aria-labelledby="boardTitle">
+  <div class="card">
+    <h2 id="boardTitle">LEADERBOARD</h2>
+    <p class="small-note">BEST SCORE PER PLAYER · THIS DEVICE</p>
+    <div class="board" id="boardList"></div>
+    <div class="actions">
+      <button class="btn-main" id="boardCloseBtn" type="button">CLOSE</button>
+    </div>
+  </div>
+</div>
+
+<!-- Store card -->
+<div class="overlay" id="storeOverlay" role="dialog" aria-modal="true" aria-labelledby="storeTitle">
+  <div class="card">
+    <h2 id="storeTitle">STORE</h2>
+    <p class="coins-line"><span class="coin-dot"></span><span id="storeCoins">0</span> coins</p>
+    <p class="small-note">EARN 2 COINS PER LANDING · EVERY 10TH LANDING = 10 COINS</p>
+    <div class="store-grid" id="storeGrid"></div>
+    <p class="error" id="storeError"></p>
+    <div class="actions">
+      <button class="btn-main" id="storeCloseBtn" type="button">CLOSE</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================================================================
+   JUMP, IDIOT — game coding
+   ------------------------------------------------------------
+   HOW TO EDIT THIS FILE
+   • Colours and prices live in CHARACTER_COLOURS below.
+   • Jump strength / difficulty numbers live in TUNING below.
+   • Funny game-over lines live in ROASTS below.
+   • To connect a worldwide leaderboard later, put your server
+     address in WORLDWIDE_API_BASE (see the note right there).
+   ================================================================ */
+
+/* ---------- Worldwide leaderboard hook (optional) ----------
+   Leave this empty and the game works fully on this device:
+   no network calls, no errors.
+   When you have your own server, put its address here, e.g.
+       var WORLDWIDE_API_BASE = "https://your-server.example.com";
+   The game will then POST { name, score } to  <base>/scores
+   after each run and GET <base>/leaderboard for the board.   */
+var WORLDWIDE_API_BASE = "";
+
+/* ---------- The 8 character colours in the store. First is free. ---------- */
+var CHARACTER_COLOURS = [
+  { id: "yellow", name: "Classic Yellow", price: 0,   hex: "#ffd21f" },
+  { id: "red",    name: "Hero Red",       price: 100, hex: "#ff4757" },
+  { id: "orange", name: "Sunset Orange",  price: 150, hex: "#ff7f11" },
+  { id: "green",  name: "Jungle Green",   price: 200, hex: "#2ed573" },
+  { id: "cyan",   name: "Ice Cyan",       price: 250, hex: "#22d3ee" },
+  { id: "purple", name: "Royal Purple",   price: 300, hex: "#a855f7" },
+  { id: "pink",   name: "Neon Pink",      price: 400, hex: "#ff4ecd" },
+  { id: "gold",   name: "Champion Gold",  price: 500, hex: "#f5b301" }
+];
+
+var WELCOME_COINS = 100;  // coins a brand-new player starts with
+var COINS_PER_JUMP = 2;   // coins for every successful jump…
+var BONUS_EVERY = 10;     // …except every 10th successful jump in a run
+var BONUS_COINS = 10;     // (score 10, 20, 30…) which gives 10 coins instead.
+                          // So score 9 = 18 coins, score 10 = 28, score 20 = 56.
+
+/* ---------- Funny lines for the game-over card ---------- */
+var ROASTS = [
+  "It's literally one button.",
+  "The platform was RIGHT THERE.",
+  "Bold strategy. Terrible, but bold.",
+  "Your finger did that. On purpose?",
+  "Gravity remains undefeated.",
+  "So close. So, so far.",
+  "The gap sends its regards.",
+  "One job. You had one job.",
+  "Even the platform is embarrassed.",
+  "Hold. Release. Regret. As foretold."
+];
+var ROASTS_GOOD = [ // used when the score is 8 or more
+  "Okay, that was actually decent.",
+  "A respectable fall. Almost graceful.",
+  "The idiot jumps well today.",
+  "So close to greatness. So far from it."
+];
+
+/* ---------- Jump tuning (change these to change the feel) ---------- */
+var TUNING = {
+  maxChargeSeconds: 1.05, // holding this long = full power
+  minJumpPx: 34,          // a tiny tap still hops this far
+  maxJumpPx: 360,         // full-power jump distance (also capped by screen)
+  charRadius: 23,         // character size
+  startPlatformX: 34,     // where the current platform sits on screen
+  gravity: 1500           // falling speed after a miss (px / second^2)
+};
+
+/* ================================================================
+   SAVED DATA (kept on this device in localStorage)
+   player:      { name, coins, best, owned: [colourIds], equipped, sound }
+   leaderboard: [ { name, score } ] — each player ONLY ONCE,
+                always at their highest score.
+   ================================================================ */
+var PLAYER_KEY = "jumpIdiot.player.v1";
+var BOARD_KEY  = "jumpIdiot.leaderboard.v1";
+
+function loadJSON(key, fallback) {
+  try {
+    var raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) { return fallback; }
+}
+function saveJSON(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* private mode etc. */ }
+}
+
+var player = loadJSON(PLAYER_KEY, null);
+var leaderboard = loadJSON(BOARD_KEY, []);
+
+/* Clean the leaderboard: one row per player, highest score wins.
+   (This also repairs duplicates if an older version made any.) */
+function cleanLeaderboard(rows) {
+  var byName = {};
+  (rows || []).forEach(function (row) {
+    if (!row || !row.name) return;
+    var key = String(row.name).trim().toLowerCase();
+    var score = Math.max(0, Math.floor(Number(row.score) || 0));
+    if (!byName[key] || score > byName[key].score) {
+      byName[key] = { name: String(row.name).trim(), score: score };
+    }
+  });
+  return Object.keys(byName).map(function (k) { return byName[k]; })
+    .sort(function (a, b) { return b.score - a.score; });
+}
+leaderboard = cleanLeaderboard(leaderboard);
+saveJSON(BOARD_KEY, leaderboard);
+
+/* Record a finished run: update the player's ONE row,
+   and only when the new score beats the old one. */
+function recordScore(name, score) {
+  var key = name.trim().toLowerCase();
+  var found = null;
+  leaderboard.forEach(function (row) {
+    if (row.name.trim().toLowerCase() === key) found = row;
+  });
+  if (found) {
+    if (score > found.score) found.score = score;
+  } else {
+    leaderboard.push({ name: name.trim(), score: score });
+  }
+  leaderboard = cleanLeaderboard(leaderboard);
+  saveJSON(BOARD_KEY, leaderboard);
+}
+
+function savePlayer() { if (player) saveJSON(PLAYER_KEY, player); }
+function equippedColour() {
+  var id = player ? player.equipped : "yellow";
+  for (var i = 0; i < CHARACTER_COLOURS.length; i++) {
+    if (CHARACTER_COLOURS[i].id === id) return CHARACTER_COLOURS[i];
+  }
+  return CHARACTER_COLOURS[0];
+}
+
+/* ---------- Optional worldwide calls (do nothing while base is empty) ---------- */
+function submitWorldwideScore(name, score) {
+  if (!WORLDWIDE_API_BASE) return Promise.resolve(null);
+  return fetch(WORLDWIDE_API_BASE + "/scores", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: name, score: score })
+  }).then(function (r) { return r.ok ? r.json() : null; })
+    .catch(function () { return null; });
+}
+function fetchWorldwideLeaderboard() {
+  if (!WORLDWIDE_API_BASE) return Promise.resolve(null);
+  return fetch(WORLDWIDE_API_BASE + "/leaderboard")
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .catch(function () { return null; });
+}
+
+/* ================================================================
+   SOUND — all effects are made with WebAudio, no audio files.
+   Audio only starts after the player's first tap/click/key,
+   so browsers never block it and it never throws errors.
+   ================================================================ */
+var audioCtx = null;
+var chargeOsc = null, chargeGain = null;
+
+var pendingSound = true; // sound choice made before a name exists
+function soundOn() { return player ? player.sound !== false : pendingSound; }
+function ensureAudio() {
+  if (!soundOn()) return null;
+  try {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  } catch (e) { return null; }
+}
+/* One short tone that slides from freqA to freqB. */
+function tone(freqA, freqB, seconds, type, volume, delay) {
+  var ctx = ensureAudio();
+  if (!ctx) return;
+  try {
+    var t0 = ctx.currentTime + (delay || 0);
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freqA, t0);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqB), t0 + seconds);
+    gain.gain.setValueAtTime(volume || 0.15, t0);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + seconds);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t0); osc.stop(t0 + seconds + 0.02);
+  } catch (e) { /* sound is decoration — never break the game */ }
+}
+function sfxClick()  { tone(660, 520, 0.07, "triangle", 0.10); }
+function sfxJump(power) { tone(300 + power * 250, 700 + power * 500, 0.22, "sine", 0.16); }
+function sfxLand()   { tone(880, 880, 0.09, "sine", 0.14); tone(1318, 1318, 0.14, "sine", 0.14, 0.08); }
+function sfxMiss()   { tone(420, 90, 0.55, "sawtooth", 0.08); }
+function sfxBuy()    { tone(784, 784, 0.09, "triangle", 0.14); tone(1046, 1046, 0.12, "triangle", 0.14, 0.09); tone(1568, 1568, 0.18, "triangle", 0.12, 0.18); }
+
+/* Rising tone while charging; pitch follows the charge power. */
+function startChargeSound() {
+  var ctx = ensureAudio();
+  if (!ctx || chargeOsc) return;
+  try {
+    chargeOsc = ctx.createOscillator();
+    chargeGain = ctx.createGain();
+    chargeOsc.type = "triangle";
+    chargeOsc.frequency.value = 170;
+    chargeGain.gain.value = 0.07;
+    chargeOsc.connect(chargeGain); chargeGain.connect(ctx.destination);
+    chargeOsc.start();
+  } catch (e) { chargeOsc = null; }
+}
+function updateChargeSound(power) {
+  if (chargeOsc && audioCtx) {
+    try { chargeOsc.frequency.setTargetAtTime(170 + power * 430, audioCtx.currentTime, 0.03); } catch (e) {}
+  }
+}
+function stopChargeSound() {
+  if (!chargeOsc) return;
+  try { chargeOsc.stop(); } catch (e) {}
+  chargeOsc = null; chargeGain = null;
+}
+
+/* ================================================================
+   THE GAME
+   States: "ready" (waiting) → "charging" (holding) →
+           "jumping" (in the air) → "scrolling" (landed, moving on)
+           or "falling" (missed) → "over" (card showing)
+   ================================================================ */
+var stage = document.getElementById("stage");
+var canvas = document.getElementById("game");
+var ctx2d = canvas.getContext("2d");
+var chargeBar = document.getElementById("chargeBar");
+
+var W = 360, H = 480;          // play-area size in CSS pixels
+var score = 0;
+var runCoins = 0;
+var state = "ready";
+var chargeStart = 0;           // timestamp when the hold began
+var power = 0;                 // 0..1 charge power
+var chargeShown = 0;           // charge-bar fill on screen, eased 0..1
+var platformY = 0;             // top surface of the platforms
+var current = null;            // { x, w } platform we stand on
+var next = null;               // { x, w } platform we aim for
+var charX = 0, charY = 0;      // character centre
+var squash = 0;                // landing squash 0..1
+var dispScaleX = 1, dispScaleY = 1; // character size on screen, eased every
+                               // frame so press/release/landing never pop
+var jump = null;               // { fromX, toX, t, duration, height, willLand }
+var scrollAnim = null;         // { fromShift, t }
+var fall = null;               // { vx, vy, rot }
+var missedBy = 0;
+var floaters = [];             // little "+2 coins" / "+10 coins" texts
+var lastRoast = "";
+var modalOpen = false;
+
+function rand(min, max) { return min + Math.random() * (max - min); }
+
+/* Make the next platform. Gaps grow and platforms shrink a little
+   as the score rises, but a full-power jump can always reach. */
+function makeNextPlatform() {
+  var difficulty = Math.min(score, 24);
+  var width = Math.max(58, 104 - difficulty * 1.9 + rand(-8, 8));
+  var gapMin = 62 + difficulty * 2.2;
+  var gapMax = 138 + difficulty * 3.4;
+  var gap = rand(gapMin, gapMax);
+  var x = current.x + current.w + gap;
+  // Keep the whole target platform on screen…
+  if (x + width > W - 14) x = W - 14 - width;
+  // …and always reachable: far edge within max jump of the character.
+  var maxReach = charX + maxJumpDistance() - 12;
+  if (x + width > maxReach) x = Math.max(current.x + current.w + 46, maxReach - width);
+  next = { x: x, w: width };
+}
+function maxJumpDistance() {
+  // Full power should cross most of the screen, never absurdly more.
+  return Math.min(TUNING.maxJumpPx, Math.max(240, W * 0.92));
+}
+function jumpDistanceFor(p) {
+  return TUNING.minJumpPx + p * (maxJumpDistance() - TUNING.minJumpPx);
+}
+
+function resetRun() {
+  score = 0; runCoins = 0; power = 0; squash = 0; dispScaleX = 1; dispScaleY = 1; chargeShown = 0;
+  jump = null; scrollAnim = null; fall = null; floaters = [];
+  current = { x: TUNING.startPlatformX, w: 104 };
+  charX = current.x + current.w / 2;
+  charY = platformY - TUNING.charRadius;
+  makeNextPlatform();
+  state = "ready";
+  updateHud();
+  hideChargeBar();
+}
+
+function updateHud() {
+  document.getElementById("scoreVal").textContent = score;
+  document.getElementById("bestVal").textContent = player ? player.best : 0;
+  document.getElementById("coinVal").textContent = player ? player.coins : 0;
+  document.getElementById("playerName").textContent = player ? player.name : "—";
+  var sb = document.getElementById("soundBtn");
+  sb.textContent = soundOn() ? "Sound on" : "Sound off";
+  sb.setAttribute("aria-pressed", soundOn() ? "true" : "false");
+}
+
+/* ---------- Charging / jumping ---------- */
+function beginCharge() {
+  if (state !== "ready" || modalOpen || !player) return;
+  ensureAudio();
+  state = "charging";
+  chargeStart = performance.now();
+  power = 0;
+  startChargeSound();
+}
+function releaseCharge() {
+  if (state !== "charging") return;
+  stopChargeSound();
+  var distance = jumpDistanceFor(power);
+  var releasedPower = power;
+  hideChargeBar();
+  var landingX = charX + distance;
+  // Landed if the character's centre comes down on the platform
+  // (a few px of forgiveness at the edges).
+  var willLand = landingX >= next.x - 5 && landingX <= next.x + next.w + 5;
+  if (!willLand) {
+    missedBy = landingX < next.x
+      ? Math.round(next.x - landingX)                 // fell short
+      : Math.round(landingX - (next.x + next.w));     // jumped too far
+  }
+  jump = {
+    fromX: charX, toX: landingX, t: 0,
+    duration: 0.48 + distance / 620,
+    height: 56 + distance * 0.34,
+    willLand: willLand
+  };
+  state = "jumping";
+  sfxJump(releasedPower);
+}
+function hideChargeBar() {
+  /* The bar itself never appears or disappears. Its fill is eased
+     back to empty in update(), so releasing never flashes it away. */
+  power = 0;
+}
+
+function onLanded() {
+  score += 1;
+  // +2 coins per successful jump; every 10th jump gives +10 instead.
+  var earned = (score % BONUS_EVERY === 0) ? BONUS_COINS : COINS_PER_JUMP;
+  runCoins += earned;
+  if (player) { player.coins += earned; savePlayer(); }
+  squash = 1;
+  sfxLand();
+  floaters.push({
+    text: "+" + earned + (earned === 1 ? " coin" : " coins"),
+    x: charX, y: charY - 34, t: 0
+  });
+  updateHud();
+  // Scroll the world so the platform we landed on becomes "current".
+  var shift = next.x - TUNING.startPlatformX;
+  scrollAnim = { shift: shift, t: 0, duration: 0.42 };
+  state = "scrolling";
+}
+function onMissed() {
+  // Keep drifting in the jump direction while gravity takes over.
+  fall = { vx: (jump.toX - jump.fromX) / jump.duration * 0.35, vy: 40, rot: 0 };
+  state = "falling";
+  sfxMiss();
+}
+function gameOver() {
+  state = "over";
+  if (player) {
+    if (score > player.best) player.best = score;
+    savePlayer();
+    recordScore(player.name, score);       // one row, highest score only
+    submitWorldwideScore(player.name, score); // no-op while base is empty
+  }
+  updateHud();
+  // Pick a roast (never the same one twice in a row).
+  var pool = score >= 8 ? ROASTS_GOOD.concat(ROASTS) : ROASTS;
+  var line = pool[Math.floor(Math.random() * pool.length)];
+  if (line === lastRoast && pool.length > 1) {
+    line = pool[(pool.indexOf(line) + 1) % pool.length];
+  }
+  lastRoast = line;
+  document.getElementById("finalScore").textContent = score;
+  document.getElementById("roastLine").textContent = line;
+  document.getElementById("missLine").textContent =
+    "Best: " + (player ? player.best : score) + " · Missed by " + missedBy + " px";
+  document.getElementById("runCoins").textContent =
+    runCoins > 0 ? "+" + runCoins + " coins this run" : "";
+  openOverlay("overOverlay");
+}
+
+/* ---------- Main loop: update + draw every frame ---------- */
+var lastTime = performance.now();
+function frame(now) {
+  var dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  update(dt, now);
+  draw(now);
+  requestAnimationFrame(frame);
+}
+
+function update(dt, now) {
+  if (state === "charging") {
+    power = Math.min(1, (now - chargeStart) / 1000 / TUNING.maxChargeSeconds);
+    updateChargeSound(power);
+  }
+  /* Charge fill eases toward the power (and back to empty after a
+     release) instead of snapping, so it never flashes. At full power
+     it simply stays full and steady — same colour, no pulsing. */
+  var chargeTarget = state === "charging" ? power : 0;
+  chargeShown += (chargeTarget - chargeShown) * Math.min(1, dt * 22);
+  if (Math.abs(chargeTarget - chargeShown) < 0.001) chargeShown = chargeTarget;
+  chargeBar.style.width = (chargeShown * 100).toFixed(1) + "%";
+  if (state === "jumping" && jump) {
+    jump.t += dt / jump.duration;
+    var t = Math.min(1, jump.t);
+    charX = jump.fromX + (jump.toX - jump.fromX) * t;
+    charY = platformY - TUNING.charRadius - Math.sin(t * Math.PI) * jump.height;
+    if (jump.t >= 1) {
+      charY = platformY - TUNING.charRadius;
+      if (jump.willLand) onLanded(); else onMissed();
+    }
+  }
+  if (state === "scrolling" && scrollAnim) {
+    scrollAnim.t += dt / scrollAnim.duration;
+    var st = Math.min(1, scrollAnim.t);
+    var ease = 1 - Math.pow(1 - st, 3);
+    var applied = scrollAnim.shift * ease;
+    var step = applied - (scrollAnim.applied || 0);
+    scrollAnim.applied = applied;
+    current.x -= step; next.x -= step; charX -= step;
+    if (st >= 1) {
+      current = next;
+      charX = Math.max(current.x + 18, Math.min(current.x + current.w - 18, charX));
+      makeNextPlatform();
+      scrollAnim = null;
+      state = "ready";
+    }
+  }
+  if (state === "falling" && fall) {
+    fall.vy += TUNING.gravity * dt;
+    charX += fall.vx * dt;
+    charY += fall.vy * dt;
+    fall.rot += dt * 4.5;
+    if (charY - TUNING.charRadius > H + 30) gameOver();
+  }
+  if (squash > 0) squash = Math.max(0, squash - dt * 4);
+  floaters = floaters.filter(function (f) { f.t += dt; f.y -= dt * 34; return f.t < 0.95; });
+  /* Ease the character's size toward its target every frame. Squashing
+     while charging, stretching in the air and squash on landing all
+     blend smoothly — the shape never snaps or pops in one frame. */
+  var targetScaleX = 1, targetScaleY = 1;
+  if (state === "charging") {
+    targetScaleY = 1 - power * 0.38;
+    targetScaleX = 1 + power * 0.30;
+  } else if (state === "jumping") {
+    targetScaleY = 1.12; targetScaleX = 0.92;
+  } else if (squash > 0) {
+    targetScaleY = 1 - squash * 0.32;
+    targetScaleX = 1 + squash * 0.26;
+  }
+  var easeK = Math.min(1, dt * 18);
+  dispScaleX += (targetScaleX - dispScaleX) * easeK;
+  dispScaleY += (targetScaleY - dispScaleY) * easeK;
+}
+
+function drawPlatform(p) {
+  ctx2d.fillStyle = "#16130c";
+  var top = platformY, h = H - top + 4, r = 8;
+  ctx2d.beginPath();
+  ctx2d.moveTo(p.x, top + h);
+  ctx2d.lineTo(p.x, top + r);
+  ctx2d.quadraticCurveTo(p.x, top, p.x + r, top);
+  ctx2d.lineTo(p.x + p.w - r, top);
+  ctx2d.quadraticCurveTo(p.x + p.w, top, p.x + p.w, top + r);
+  ctx2d.lineTo(p.x + p.w, top + h);
+  ctx2d.closePath();
+  ctx2d.fill();
+}
+
+function drawCharacter(now) {
+  var r = TUNING.charRadius;
+  var rot = 0;
+  /* No idle bobbing and no full-power tremble: when waiting or holding
+     at full power the character is perfectly still. Only the eased
+     squash/stretch (dispScaleX/Y, updated in update()) moves, plus
+     the smooth jump arc and fall rotation. Eyes never blink. */
+  if (state === "jumping" && jump) {
+    rot = Math.sin(Math.min(1, jump.t) * Math.PI) * 0.18;
+  } else if (state === "falling" && fall) {
+    rot = fall.rot;
+  }
+  var baseY = charY + r; // feet stay planted while squashing
+  ctx2d.save();
+  ctx2d.translate(charX, baseY);
+  ctx2d.rotate(rot);
+  ctx2d.scale(dispScaleX, dispScaleY);
+  // body
+  ctx2d.beginPath();
+  ctx2d.arc(0, -r, r, 0, Math.PI * 2);
+  ctx2d.fillStyle = equippedColour().hex;
+  ctx2d.fill();
+  ctx2d.lineWidth = 3;
+  ctx2d.strokeStyle = "#16130c";
+  ctx2d.stroke();
+  // deadpan face: two dot eyes, one flat mouth
+  ctx2d.fillStyle = "#16130c";
+  ctx2d.beginPath(); ctx2d.arc(-8, -r - 3, 3, 0, Math.PI * 2); ctx2d.fill();
+  ctx2d.beginPath(); ctx2d.arc(8, -r - 3, 3, 0, Math.PI * 2); ctx2d.fill();
+  ctx2d.fillRect(-7, -r + 9, 14, 3);
+  ctx2d.restore();
+}
+
+function draw(now) {
+  /* Paint the exact same opaque cream-and-dots background every frame
+     (instead of clearing to transparent over the page), so the canvas
+     can never flicker or flash between frames. Nothing in the
+     background moves, pulses or changes colour — ever. There is no
+     score watermark: the score lives only in the header. */
+  ctx2d.fillStyle = "#f7f0dc";
+  ctx2d.fillRect(0, 0, W, H);
+  ctx2d.fillStyle = "rgba(22,19,12,0.13)";
+  for (var dotY = 11; dotY < H; dotY += 22) {
+    for (var dotX = 11; dotX < W; dotX += 22) {
+      ctx2d.beginPath();
+      ctx2d.arc(dotX, dotY, 1.2, 0, Math.PI * 2);
+      ctx2d.fill();
+    }
+  }
+  ctx2d.textAlign = "center";
+  ctx2d.textBaseline = "middle";
+
+  if (current) drawPlatform(current);
+  if (next) drawPlatform(next);
+  drawCharacter(now);
+
+  // Floating "+2 coins" / "+10 coins" texts: solid colour, rising
+  // smoothly, no fading or blinking.
+  ctx2d.font = "900 19px Georgia, serif";
+  ctx2d.fillStyle = "#16130c";
+  floaters.forEach(function (f) {
+    ctx2d.fillText(f.text, f.x, f.y);
+  });
+}
+
+/* ---------- Sizing (crisp on retina screens) ---------- */
+function resize() {
+  var rect = stage.getBoundingClientRect();
+  W = Math.max(280, rect.width);
+  H = Math.max(300, rect.height);
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  platformY = Math.round(H * 0.70);
+  if (state === "ready" || state === "charging") {
+    charY = platformY - TUNING.charRadius;
+  }
+  if (next && next.x + next.w > W - 8 && state === "ready") makeNextPlatform();
+}
+window.addEventListener("resize", resize);
+
+/* ================================================================
+   INPUT — hold with touch, mouse, or the space bar.
+   Presses on buttons/cards never charge the jump.
+   ================================================================ */
+var activePointer = null;
+stage.addEventListener("pointerdown", function (e) {
+  e.preventDefault();
+  if (activePointer !== null) return;
+  activePointer = e.pointerId;
+  beginCharge();
+});
+function endPointer(e) {
+  if (activePointer !== e.pointerId) return;
+  activePointer = null;
+  releaseCharge();
+}
+window.addEventListener("pointerup", endPointer);
+window.addEventListener("pointercancel", endPointer);
+stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+var spaceDown = false;
+window.addEventListener("keydown", function (e) {
+  if (e.code === "Space" && !e.repeat && !modalOpen) {
+    e.preventDefault();
+    spaceDown = true;
+    beginCharge();
+  }
+});
+window.addEventListener("keyup", function (e) {
+  if (e.code === "Space" && spaceDown) {
+    e.preventDefault();
+    spaceDown = false;
+    releaseCharge();
+  }
+});
+
+/* ================================================================
+   CARDS: name entry, game over, leaderboard, store
+   ================================================================ */
+function openOverlay(id) {
+  document.getElementById(id).classList.add("open");
+  modalOpen = true;
+}
+function closeOverlay(id) {
+  document.getElementById(id).classList.remove("open");
+  modalOpen = !!document.querySelector(".overlay.open");
+}
+function anyOverlayOpen() { return !!document.querySelector(".overlay.open"); }
+
+/* ----- Name entry (first time, or when editing) ----- */
+var editingName = false;
+function showNameCard(isEdit) {
+  editingName = !!isEdit;
+  document.getElementById("welcomeLine").style.display = isEdit ? "none" : "";
+  document.getElementById("nameError").textContent = "";
+  var input = document.getElementById("nameInput");
+  input.value = isEdit && player ? player.name : "";
+  openOverlay("nameOverlay");
+  setTimeout(function () { input.focus(); }, 60);
+}
+function saveName() {
+  var input = document.getElementById("nameInput");
+  var name = input.value.trim().replace(/\s+/g, " ");
+  if (!name) {
+    document.getElementById("nameError").textContent = "Type a name first, genius.";
+    return;
+  }
+  ensureAudio(); sfxClick();
+  if (editingName && player) {
+    player.name = name;               // same player, new name
+  } else if (!player) {
+    player = {                        // brand-new player + welcome coins
+      name: name, coins: WELCOME_COINS, best: 0,
+      owned: ["yellow"], equipped: "yellow", sound: pendingSound
+    };
+  } else {
+    player.name = name;
+  }
+  savePlayer();
+  recordScore(player.name, player.best);
+  closeOverlay("nameOverlay");
+  updateHud();
+  if (state === "over") { resetRun(); }
+}
+document.getElementById("nameSaveBtn").addEventListener("click", saveName);
+document.getElementById("nameInput").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") saveName();
+});
+document.getElementById("editNameBtn").addEventListener("click", function () {
+  sfxClick(); showNameCard(true);
+});
+
+/* ----- Leaderboard card ----- */
+function renderBoard(rows) {
+  var list = document.getElementById("boardList");
+  var clean = cleanLeaderboard(rows);
+  if (!clean.length) {
+    list.innerHTML = '<div class="empty">No scores yet. Be the first idiot.</div>';
+    return;
+  }
+  var medals = ["🥇", "🥈", "🥉"];
+  list.innerHTML = clean.slice(0, 20).map(function (row, i) {
+    var me = player && row.name.toLowerCase() === player.name.toLowerCase();
+    var safeName = row.name.replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+    return '<div class="line' + (me ? " me" : "") + '">' +
+      '<span class="rank">' + (medals[i] || (i + 1) + ".") + "</span>" +
+      '<span class="pname">' + safeName + (me ? " (you)" : "") + "</span>" +
+      '<span class="pscore">' + row.score + "</span></div>";
+  }).join("");
+}
+function showBoard() {
+  renderBoard(leaderboard);
+  openOverlay("boardOverlay");
+  // If a worldwide server is connected, refresh from it too.
+  fetchWorldwideLeaderboard().then(function (rows) {
+    if (Array.isArray(rows) && rows.length) renderBoard(rows);
+  });
+}
+document.getElementById("boardBtn").addEventListener("click", function () { sfxClick(); showBoard(); });
+document.getElementById("overBoardBtn").addEventListener("click", function () {
+  sfxClick(); closeOverlay("overOverlay"); showBoard();
+  // Closing the board after a run starts a fresh run (see below).
+  boardReturnToGame = true;
+});
+var boardReturnToGame = false;
+document.getElementById("boardCloseBtn").addEventListener("click", function () {
+  sfxClick(); closeOverlay("boardOverlay");
+  if (boardReturnToGame) { boardReturnToGame = false; resetRun(); }
+});
+
+/* ----- Store card ----- */
+function renderStore() {
+  document.getElementById("storeCoins").textContent = player ? player.coins : 0;
+  document.getElementById("storeError").textContent = "";
+  var grid = document.getElementById("storeGrid");
+  grid.innerHTML = "";
+  CHARACTER_COLOURS.forEach(function (colour) {
+    var owned = colour.price === 0 || (player && player.owned.indexOf(colour.id) !== -1);
+    var equipped = player && player.equipped === colour.id;
+    var cell = document.createElement("div");
+    cell.className = "swatch";
+    cell.innerHTML =
+      '<div class="blob" style="background:' + colour.hex + '"><i></i></div>' +
+      '<div class="cname">' + colour.name + "</div>";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    if (equipped) {
+      btn.textContent = "✓ Equipped";
+      btn.className = "equipped";
+      btn.disabled = true;
+    } else if (owned) {
+      btn.textContent = "Equip";
+      btn.className = "equip";
+      btn.setAttribute("aria-label", "Equip " + colour.name);
+    } else {
+      btn.textContent = colour.price + " coins · Buy";
+      btn.setAttribute("aria-label", "Buy " + colour.name + " for " + colour.price + " coins");
+    }
+    btn.addEventListener("click", function () { buyOrEquip(colour); });
+    cell.appendChild(btn);
+    grid.appendChild(cell);
+  });
+}
+function buyOrEquip(colour) {
+  if (!player) return;
+  var owned = colour.price === 0 || player.owned.indexOf(colour.id) !== -1;
+  if (!owned) {
+    if (player.coins < colour.price) {
+      document.getElementById("storeError").textContent =
+        "Not enough coins — you need " + (colour.price - player.coins) + " more for " + colour.name + ".";
+      tone(220, 160, 0.18, "triangle", 0.10);
+      return;
+    }
+    player.coins -= colour.price;
+    player.owned.push(colour.id);
+    sfxBuy();
+  } else {
+    sfxClick();
+  }
+  player.equipped = colour.id;
+  savePlayer();
+  updateHud();
+  renderStore();
+}
+document.getElementById("storeBtn").addEventListener("click", function () {
+  sfxClick(); renderStore(); openOverlay("storeOverlay");
+});
+document.getElementById("storeCloseBtn").addEventListener("click", function () {
+  sfxClick(); closeOverlay("storeOverlay");
+});
+
+/* ----- Game-over AGAIN + sound toggle ----- */
+document.getElementById("againBtn").addEventListener("click", function () {
+  sfxClick(); closeOverlay("overOverlay"); resetRun();
+});
+document.getElementById("soundBtn").addEventListener("click", function () {
+  if (player) { player.sound = !soundOn(); savePlayer(); }
+  else pendingSound = !pendingSound; // before name entry: apply it when created
+  if (soundOn()) { ensureAudio(); sfxClick(); }
+  else stopChargeSound();
+  updateHud();
+});
+
+/* ================================================================
+   START
+   ================================================================ */
+resize();
+resetRun();
+updateHud();
+if (!player || !player.name) {
+  showNameCard(false);   // first time on this device: ask for a name
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
